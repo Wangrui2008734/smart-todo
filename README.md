@@ -56,6 +56,29 @@ docker run -d -p 3000:3000 -v $(pwd)/data:/app/data --name smart-todo smart-todo
 ```
 `-v` 挂载很关键，否则容器重启后账号与任务会清空。
 
+## 三点五、Render 免费版（自动 HTTPS，推荐学生自用）
+
+仓库已内置 `render.yaml`，采用 Node 运行时、免费套餐、自动部署。
+
+1. 把本项目推到 GitHub（私有一公开都行）：
+   ```bash
+   cd smart-todo-app
+   git remote add origin https://github.com/<你的用户名>/smart-todo.git
+   git push -u origin main
+   ```
+2. 打开 https://dashboard.render.com → **New +** → **Blueprint** → 选这个仓库 → **Apply**。
+   （也可以 New + → Web Service 手动建：Runtime 选 Node，Build Command 填 `echo skip`，Start Command 填 `node server.js`，Plan 选 Free。）
+3. 等 1~2 分钟，得到 `https://smart-todo-xxxx.onrender.com`，**证书由 Render 自动签发，HTTPS 开箱可用**。
+
+### 免费版必须知道的取舍
+
+- **休眠**：15 分钟无访问会休眠，再次访问需要 20~40 秒冷启动，属正常现象。
+- **磁盘临时**：免费实例没有持久磁盘，**重新部署（推送新代码）会重置 `data/db.json`**，即账号与任务清空；日常使用、休眠唤醒不会丢。
+  - 应对一：定期用页面上的「⬆️ 备份」导出 JSON，重部署后用「⬇️ 恢复」导入。
+  - 应对二：升级 Starter（$7/月）并在 Render 面板挂载 Disk 到 `/app/data`，即可真正持久。
+  - 应对三：把存储换成免费云数据库（Neon / Supabase / Render Postgres），需要改动 `server.js` 的存储层，可以后续做。
+
+
 ### 方式 C：Render / Railway 等平台
 
 1. 把本目录推到 GitHub 仓库；
