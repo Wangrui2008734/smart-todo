@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: smart-todo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # 零依赖项目，无需安装依赖
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20.11.1
+      - key: NODE_ENV
+        value: production

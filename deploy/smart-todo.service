@@ -1,0 +1,16 @@
+[Unit]
+Description=Smart Todo (multi-user) service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/smart-todo-app
+ExecStart=/usr/bin/node /opt/smart-todo-app/server.js
+Environment=PORT=3000
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

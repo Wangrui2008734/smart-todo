@@ -1,0 +1,36 @@
+server {
+    listen 80;
+    server_name todo.example.com;   # 换成你的域名
+
+    client_max_body_size 2m;
+
+    # 登录/注册限流，防暴力破解
+    limit_req_zone $binary_remote_addr zone=todologin:10m rate=10r/m;
+
+    location /api/login {
+        limit_req zone=todologin burst=5 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/register {
+        limit_req zone=todologin burst=5 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_http_version 1.1;
+    }
+}
+# 签发 HTTPS：certbot --nginx -d todo.example.com
