@@ -34,7 +34,7 @@ function weekNum(c) { if (/^\d$/.test(c)) return +c === 7 ? 0 : +c; return { '�
 function parseNaturalTime(input, base) {
   if (!input || !input.trim()) return null;
   const raw = input.trim(), now = new Date();
-  let d = base ? new Date(base) : new Date(now), matched = false;
+  let d = base ? new Date(base) : new Date(now), matched = false, keepClock = false;
   let m = raw.match(/^(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?:\s*[T\s]\s*(\d{1,2})\s*:?\s*(\d{2})?)?$/);
   if (m) { d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] || 0), 0, 0); return { date: d }; }
   m = raw.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})(?:\s*[T\s]\s*(\d{1,2})\s*:?\s*(\d{2})?)?$/);
@@ -61,6 +61,15 @@ function parseNaturalTime(input, base) {
     matched = true;
   } else {
     let x = raw.match(/(\d+)\s*天后/); if (x) { d.setDate(d.getDate() + parseInt(x[1])); matched = true; }
+    // 「20分钟后 / 半小时后 / 两个小时后」
+    if (!matched) {
+      x = raw.match(/(\d+(?:\.\d+)?|半)\s*个?\s*(分钟|小时)\s*(?:后|以后|之后)/);
+      if (x) {
+        const n = x[1] === '半' ? 0.5 : parseFloat(x[1]);
+        const unit = x[2] === '分钟' ? 60000 : 3600000;
+        d = new Date(now.getTime() + n * unit); matched = true; keepClock = true;
+      }
+    }
     if (!matched) { x = raw.match(/(\d+)\s*(个)?\s*(周|星期)\s*后/); if (x) { d.setDate(d.getDate() + parseInt(x[1]) * 7); matched = true; } }
     if (!matched) { x = raw.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/); if (x) { d = new Date(now.getFullYear(), +x[1] - 1, +x[2], 18, 0, 0, 0); if (d < now) d.setFullYear(d.getFullYear() + 1); matched = true; } }
   }
@@ -73,18 +82,58 @@ function parseNaturalTime(input, base) {
   if (hasTime && /半/.test(kw)) minute = 30;
   if (hour !== null && ['下午', '晚上', '傍晚'].includes(period) && hour < 12) hour += 12;
   if (hour === null && period) { hour = { 凌晨: 2, 早上: 9, 中午: 12, 下午: 14, 傍晚: 18, 晚上: 20 }[period]; hasTime = true; }
-  if (hour === null) hour = 18;
-  d.setHours(hour, minute, 0, 0);
+  if (hour !== null) d.setHours(hour, minute, 0, 0);
+  else if (!keepClock) d.setHours(18, 0, 0, 0); // 只有日期没有钟点时默认 18:00
   if (!matched && !hasTime) return null;
   return { date: d };
 }
 
+/* ================= 从自然语言里提取「标题」与「时间」 ================= */
+// 时间片段的匹配规则（顺序从具体到宽泛；长表达式在前，避免被短规则截断）
+const TIME_RES = [
+  /\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s*[T\s]\s*\d{1,2}\s*:?\s*\d{2})?/g,
+  /\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s*[T\s]\s*\d{1,2}\s*:?\s*\d{2})?/g,
+  /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g,
+  // 「下周六 / 本周日 / 周日」整体匹配，不再把「下」漏掉
+  /(?:(?:下下|下|本|这)\s*(?:周|星期)|(?:周|星期))\s*[一二两三四五六日天1-7]/g,
+  /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g,
+  /\d+\s*个?\s*(?:天|日|周|星期|月)\s*(?:后|以后|之后)/g,
+  /(?:\d+(?:\.\d+)?|半)\s*个?\s*(?:小时|分钟)\s*(?:后|以后|之后)/g,
+  /(?:凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|夜晚)/g,
+  /\d{1,2}\s*[:：]\s*\d{2}/g,
+  /\d{1,2}\s*[点時时](?:\s*\d{1,2}\s*分?|\s*半)?/g,
+  /[一二两三四五六七八九十]+\s*[点時时](?:\s*\d{1,2}\s*分?|\s*半)?/g
+];
+
 function extractFromText(text) {
-  const pats = [/\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s+\d{1,2}:\s*\d{2})?/g, /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g, /(?:下\s*下\s*周|下\s*周|本\s*周|这\s*周)?(?:周|星期)\s*[一二两三四五六日天1-7]/g, /\d+\s*天后/g, /\d+\s*个?\s*(?:周|星期)\s*后/g, /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g, /(?:凌晨|早上|上午|中午|下午|傍晚|晚上)/g, /\d{1,2}\s*:\s*\d{2}/g, /[一二两三四五六七八九十]+\s*[点半]|\d{1,2}\s*[点半]/g];
-  let work = String(text || ''), found = [];
-  pats.forEach(re => { const mm = work.match(re); if (mm) mm.forEach(x => { found.push(x); work = work.replace(x, ' '); }); });
-  const title = work.replace(/[，,。！!？?、；;：:\s]+/g, ' ').trim() || String(text).trim();
-  const timeText = found.join(' ').trim();
+  const raw = String(text || '');
+  // 1) 收集所有时间片段及其位置
+  const hits = [];
+  TIME_RES.forEach(re => {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      if (m[0] && m[0].trim()) hits.push({ s: m.index, e: m.index + m[0].length });
+      if (m.index === re.lastIndex) re.lastIndex++; // 防止零长度死循环
+    }
+  });
+  // 2) 按位置排序，合并重叠/相邻片段（"下周六" + "下午" + "3点" → 一整串）
+  hits.sort((a, b) => a.s - b.s || b.e - a.e);
+  const merged = [];
+  hits.forEach(h => {
+    const last = merged[merged.length - 1];
+    if (last && h.s <= last.e) last.e = Math.max(last.e, h.e);
+    else merged.push({ s: h.s, e: h.e });
+  });
+  // 3) 时间串整体拼接（中文不需要空格），原文中这些片段一并剔除
+  const timeText = merged.map(h => raw.slice(h.s, h.e).trim()).join('').replace(/\s+/g, '');
+  let rest = '', cursor = 0;
+  merged.forEach(h => { rest += raw.slice(cursor, h.s) + ' '; cursor = h.e; });
+  rest += raw.slice(cursor);
+  // 4) 清理标题里的残留虚词与标点
+  let title = rest.replace(/[，,。！!？?、；;：:\s　]+/g, ' ').trim();
+  title = title.replace(/^(?:的|在|于)\s*/, '').replace(/\s*(?:的|吧|呢|啊)$/, '').trim();
+  if (!title) title = raw.trim();
   return { title, timeText, parsed: timeText ? parseNaturalTime(timeText, null) : null };
 }
 
