@@ -22,8 +22,9 @@ const SESSION_TTL = 30 * 24 * 3600 * 1000;   // 会话 30 天
 const NAME_COOLDOWN = 30 * 24 * 3600 * 1000; // 用户名 30 天改一次
 const MAX_BODY = 1024 * 1024;
 
-/* ---------------- 数据存储（JSON 文件 + 原子写） ---------------- */
+/* ---------------- 数据存储（JSON 文件 + 立即原子写 + 每日备份） ---------------- */
 fs.mkdirSync(DATA_DIR, { recursive: true });
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 let db = { users: [], tasks: {}, sessions: {} };
 try {
   if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
@@ -32,17 +33,40 @@ db.users = db.users || [];
 db.tasks = db.tasks || {};
 db.sessions = db.sessions || {};
 
-let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const tmp = DB_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-      fs.renameSync(tmp, DB_FILE);
-    } catch (e) { console.error('写入数据库失败：', e.message); }
-  }, 60);
+// 立即落盘：写临时文件 → 原子替换，避免断电/关机丢最后一条
+let writing = false, dirty = false;
+function flush() {
+  if (writing) { dirty = true; return; }
+  writing = true;
+  try {
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+    fs.renameSync(tmp, DB_FILE);
+  } catch (e) { console.error('写入数据库失败：', e.message); }
+  writing = false;
+  if (dirty) { dirty = false; flush(); }
 }
+function save() { flush(); }
+
+// 每日备份：data/backups/db-YYYY-MM-DD.json，保留最近 7 份
+const BACKUP_KEEP = 7;
+function backupDaily(force) {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    if (!fs.existsSync(DB_FILE)) return;
+    const key = new Date().toISOString().slice(0, 10);
+    const target = path.join(BACKUP_DIR, 'db-' + key + '.json');
+    if (force || !fs.existsSync(target)) fs.copyFileSync(DB_FILE, target);
+    const files = fs.readdirSync(BACKUP_DIR)
+      .filter(f => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+    while (files.length > BACKUP_KEEP) {
+      const old = path.join(BACKUP_DIR, files.shift());
+      try { fs.unlinkSync(old); } catch (e) { /* 忽略清理失败 */ }
+    }
+  } catch (e) { console.error('备份失败：', e.message); }
+}
+backupDaily(false);
+setInterval(() => backupDaily(false), 24 * 3600 * 1000);
 
 /* ---------------- 工具 ---------------- */
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
