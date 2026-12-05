@@ -31,6 +31,29 @@ function parseAmount(str) {
   return n == null ? null : { n, u: m[2] };
 }
 function weekNum(c) { if (/^\d$/.test(c)) return +c === 7 ? 0 : +c; return { '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 0, '天': 0 }[c] ?? 1; }
+/* 周 / 星期 / 礼拜 解析：支持 下下周、下下下周一、上周五、本周日、周三、礼拜天 */
+function parseWeekExpr(text, now) {
+  const m = String(text || '').match(/(下{1,4}|上{1,4}|本|这)?\s*(?:周|星期|礼拜)\s*([一二两三四五六日天1-7])?/);
+  if (!m) return null;
+  const prefix = m[1] || '', dayChar = m[2];
+  if (!prefix && !dayChar) return null;   // 只有「周」字，可能是“周末/周报”，不当时间
+  const base = new Date(now); base.setHours(0, 0, 0, 0);
+  const monday = new Date(base); monday.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  const wd = dayChar ? (weekNum(dayChar) === 0 ? 6 : weekNum(dayChar) - 1) : null; // 周一=0 … 周日=6
+  if (prefix.startsWith('下') || prefix.startsWith('上')) {
+    const weeks = prefix.length * (prefix.startsWith('上') ? -1 : 1);
+    if (wd === null) { const t = new Date(base); t.setDate(base.getDate() + 7 * weeks); return t; }
+    const t = new Date(monday); t.setDate(monday.getDate() + 7 * weeks + wd); return t;
+  }
+  if (prefix === '本' || prefix === '这') {
+    if (wd === null) return new Date(base);
+    const t = new Date(monday); t.setDate(monday.getDate() + wd); return t;
+  }
+  const t = new Date(base);
+  t.setDate(base.getDate() + ((wd - ((base.getDay() + 6) % 7) + 7) % 7));
+  return t;
+}
+
 function parseNaturalTime(input, base) {
   if (!input || !input.trim()) return null;
   const raw = input.trim(), now = new Date();
@@ -49,17 +72,8 @@ function parseNaturalTime(input, base) {
   else if (/后天/.test(kw)) { d.setDate(d.getDate() + 2); matched = true; }
   else if (/明晚|明早|明天|明日|明儿/.test(kw)) { d.setDate(d.getDate() + 1); matched = true; }
   else if (/今晚|今早|今天|今日|当日|当天/.test(kw)) { matched = true; }
-  else if (/下下周/.test(kw) && /(周|星期)\s*[一二三四五六日天1-7]/.test(kw)) {
-    const c = kw.match(/(周|星期)\s*([一二三四五六日天1-7])/), target = weekNum(c[2]);
-    const ws = new Date(now); ws.setDate(now.getDate() - ((now.getDay() + 6) % 7)); d = new Date(ws); d.setDate(ws.getDate() + 14 + (target - 1)); matched = true;
-  } else if (/(下|本|这)?\s*(周|星期)\s*[一二三四五六日天1-7]/.test(kw)) {
-    const c = kw.match(/(下|本|这)?\s*(周|星期)\s*([一二三四五六日天1-7])/), target = weekNum(c[3]);
-    const ws = new Date(now); ws.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    if (c[1] === '下') { d = new Date(ws); d.setDate(ws.getDate() + 7 + (target - 1)); }
-    else if (c[1] === '本' || c[1] === '这') { d = new Date(ws); d.setDate(ws.getDate() + (target - 1)); }
-    else { const delta = (target - now.getDay() + 7) % 7; d = new Date(now); d.setDate(now.getDate() + delta); }
-    matched = true;
-  } else {
+  else if (parseWeekExpr(kw, now)) { d = parseWeekExpr(kw, now); matched = true; }
+  else {
     let x = raw.match(/(\d+)\s*天后/); if (x) { d.setDate(d.getDate() + parseInt(x[1])); matched = true; }
     // 「20分钟后 / 半小时后 / 两个小时后」
     if (!matched) {
@@ -94,8 +108,8 @@ const TIME_RES = [
   /\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s*[T\s]\s*\d{1,2}\s*:?\s*\d{2})?/g,
   /\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s*[T\s]\s*\d{1,2}\s*:?\s*\d{2})?/g,
   /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g,
-  // 「下周六 / 本周日 / 周日」整体匹配，不再把「下」漏掉
-  /(?:(?:下下|下|本|这)\s*(?:周|星期)|(?:周|星期))\s*[一二两三四五六日天1-7]/g,
+  // 「下下周 / 下下周六 / 上周五 / 本周日 / 周三 / 礼拜天」整体匹配（下可重复多次）
+  /(?:(?:下{1,4}|上{1,4}|本|这)\s*(?:周|星期|礼拜)(?:\s*[一二两三四五六日天1-7])?)|(?:(?:周|星期|礼拜)\s*[一二两三四五六日天1-7])/g,
   /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g,
   /\d+\s*个?\s*(?:天|日|周|星期|月)\s*(?:后|以后|之后)/g,
   /(?:\d+(?:\.\d+)?|半)\s*个?\s*(?:小时|分钟)\s*(?:后|以后|之后)/g,
