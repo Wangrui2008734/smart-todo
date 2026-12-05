@@ -266,7 +266,10 @@ async function handleAPI(req, res, urlPath) {
       completed: !!t.completed,
       created: Number(t.created) || Date.now(),
       source: ['text', 'voice', 'image'].includes(t.source) ? t.source : 'text',
-      nextGenerated: !!t.nextGenerated
+      nextGenerated: !!t.nextGenerated,
+      deleted: !!t.deleted,
+      deletedAt: t.deletedAt ? Number(t.deletedAt) : null,
+      completedAt: t.completedAt ? Number(t.completedAt) : null
     }));
     db.tasks[user.id] = clean;
     save();

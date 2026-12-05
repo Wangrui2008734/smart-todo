@@ -1,4 +1,4 @@
-/* ============ 基础工具 ============ */
+/* ================= 基础工具 ================= */
 const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const pad = n => String(n).padStart(2, '0');
 const fmt = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -9,7 +9,16 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2600); }
 
-/* ============ 自然语言时间解析 ============ */
+/* 内联图标（避免 emoji 字体缺失时出现方块） */
+const ICO = {
+  cal: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h6M10 16h6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
+};
+
+/* ================= 自然语言时间解析 ================= */
 const CN_NUM = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 function cnNum(s) { if (CN_NUM[s]) return CN_NUM[s]; if (s[0] === '十') return 10 + (CN_NUM[s[1]] || 0); if (s.includes('十')) { const [a, b] = s.split('十'); return (CN_NUM[a] || 1) * 10 + (CN_NUM[b] || 0); } return null; }
 function parseAmount(str) {
@@ -27,11 +36,11 @@ function parseNaturalTime(input, base) {
   const raw = input.trim(), now = new Date();
   let d = base ? new Date(base) : new Date(now), matched = false;
   let m = raw.match(/^(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?:\s*[T\s]\s*(\d{1,2})\s*:?\s*(\d{2})?)?$/);
-  if (m) { d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] || 0), 0, 0); return { date: d, matched: true }; }
+  if (m) { d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] || 0), 0, 0); return { date: d }; }
   m = raw.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})(?:\s*[T\s]\s*(\d{1,2})\s*:?\s*(\d{2})?)?$/);
-  if (m) { d = new Date(now.getFullYear(), +m[1] - 1, +m[2], +(m[4] ?? 18), +(m[5] || 0), 0, 0); if (d < now) d.setFullYear(d.getFullYear() + 1); return { date: d, matched: true }; }
+  if (m) { d = new Date(now.getFullYear(), +m[1] - 1, +m[2], +(m[4] ?? 18), +(m[5] || 0), 0, 0); if (d < now) d.setFullYear(d.getFullYear() + 1); return { date: d }; }
   m = raw.match(/^(推迟|延后|延迟|提前)\s*(.+)$/);
-  if (m) { const amt = parseAmount(m[2]); if (amt) { const sign = m[1] === '提前' ? -1 : 1, b = base ? new Date(base) : new Date(now); const ms = { 分钟: 60000, 小时: 3600000, 天: 86400000, 周: 604800000, 星期: 604800000 }[amt.u]; b.setTime(b.getTime() + sign * amt.n * ms); return { date: b, matched: true }; } }
+  if (m) { const amt = parseAmount(m[2]); if (amt) { const sign = m[1] === '提前' ? -1 : 1, b = base ? new Date(base) : new Date(now); const ms = { 分钟: 60000, 小时: 3600000, 天: 86400000, 周: 604800000, 星期: 604800000 }[amt.u]; b.setTime(b.getTime() + sign * amt.n * ms); return { date: b }; } }
   let period = null;
   const kw = raw.replace(/[\s　]+/g, '');
   if (/凌晨/.test(kw)) period = '凌晨'; else if (/晚上|晚|夜里|夜晚/.test(kw)) period = '晚上'; else if (/傍晚/.test(kw)) period = '傍晚';
@@ -42,7 +51,7 @@ function parseNaturalTime(input, base) {
   else if (/今晚|今早|今天|今日|当日|当天/.test(kw)) { matched = true; }
   else if (/下下周/.test(kw) && /(周|星期)\s*[一二三四五六日天1-7]/.test(kw)) {
     const c = kw.match(/(周|星期)\s*([一二三四五六日天1-7])/), target = weekNum(c[2]);
-    const ws = new Date(now); ws.setDate(now.getDate() - ((now.getDay() + 6) % 7)); d = new Date(ws); d.setDate(ws.getDate() + 7 + (target - 1)); matched = true;
+    const ws = new Date(now); ws.setDate(now.getDate() - ((now.getDay() + 6) % 7)); d = new Date(ws); d.setDate(ws.getDate() + 14 + (target - 1)); matched = true;
   } else if (/(下|本|这)?\s*(周|星期)\s*[一二三四五六日天1-7]/.test(kw)) {
     const c = kw.match(/(下|本|这)?\s*(周|星期)\s*([一二三四五六日天1-7])/), target = weekNum(c[3]);
     const ws = new Date(now); ws.setDate(now.getDate() - ((now.getDay() + 6) % 7));
@@ -67,12 +76,11 @@ function parseNaturalTime(input, base) {
   if (hour === null) hour = 18;
   d.setHours(hour, minute, 0, 0);
   if (!matched && !hasTime) return null;
-  return { date: d, matched: true };
+  return { date: d };
 }
 
-/* ============ 从文字中提取标题与时间 ============ */
 function extractFromText(text) {
-  const pats = [/\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s+\d{1,2}:\s*\d{2})?/g, /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g, /(?:下\s*下\s*周|下\s*周|本\s*周|这\s*周)?(?:周|星期)\s*[一二两三四五六日天1-7]/g, /\d+\s*天后/g, /\d+\s*个?\s*(?:周|星期)\s*后/g, /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g, /(?:凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|明晚)/g, /\d{1,2}\s*:\s*\d{2}/g, /[一二两三四五六七八九十]+\s*[点半]|\d{1,2}\s*[点半]/g];
+  const pats = [/\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s+\d{1,2}:\s*\d{2})?/g, /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g, /(?:下\s*下\s*周|下\s*周|本\s*周|这\s*周)?(?:周|星期)\s*[一二两三四五六日天1-7]/g, /\d+\s*天后/g, /\d+\s*个?\s*(?:周|星期)\s*后/g, /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g, /(?:凌晨|早上|上午|中午|下午|傍晚|晚上)/g, /\d{1,2}\s*:\s*\d{2}/g, /[一二两三四五六七八九十]+\s*[点半]|\d{1,2}\s*[点半]/g];
   let work = String(text || ''), found = [];
   pats.forEach(re => { const mm = work.match(re); if (mm) mm.forEach(x => { found.push(x); work = work.replace(x, ' '); }); });
   const title = work.replace(/[，,。！!？?、；;：:\s]+/g, ' ').trim() || String(text).trim();
@@ -80,13 +88,13 @@ function extractFromText(text) {
   return { title, timeText, parsed: timeText ? parseNaturalTime(timeText, null) : null };
 }
 
-/* ============ 提醒 / 冲突 ============ */
+/* ================= 时间与重复 ================= */
 const PL = { high: '高', mid: '中', low: '低' };
 function remindAt(t) { return (t.due && t.remindLead !== null && t.remindLead !== undefined && t.remindLead !== '') ? new Date(new Date(t.due).getTime() - Number(t.remindLead) * 60000) : null; }
 function relativeDue(text) {
-  if (!text) return { label: '无截止日期', cls: '' };
+  if (!text) return { label: '未设置时间', cls: '' };
   const d = new Date(text), days = Math.ceil((d.getTime() - Date.now()) / 86400000);
-  const rel = days < 0 ? '已逾期' + Math.abs(days) + '天' : (days === 0 ? '今天截止' : (days === 1 ? '明天截止' : '剩余' + days + '天'));
+  const rel = days < 0 ? '已逾期 ' + Math.abs(days) + ' 天' : (days === 0 ? '今天截止' : (days === 1 ? '明天截止' : '剩余 ' + days + ' 天'));
   return { label: fmt(d) + ' · ' + rel, cls: days < 0 ? 'late' : (days === 0 ? 'today' : '') };
 }
 function nextDue(due, repeat) {
@@ -100,20 +108,8 @@ function nextDue(due, repeat) {
   }
   return fmtInput(d);
 }
-function findConflicts(list) {
-  const byDay = {};
-  list.filter(t => !t.completed && t.due).forEach(t => { const k = fmtDay(new Date(t.due)); (byDay[k] = byDay[k] || []).push(t); });
-  const res = [];
-  for (const [k, arr] of Object.entries(byDay)) {
-    let reason = null;
-    if (arr.length >= 3) reason = arr.length + ' 项任务集中在同一天';
-    else { const ts = arr.map(t => new Date(t.due).getTime()).sort((a, b) => a - b); for (let i = 1; i < ts.length; i++) { if (ts[i] - ts[i - 1] < 3600000) { reason = '两项任务间隔不足 1 小时'; break; } } }
-    if (reason) res.push({ day: k, reason, count: arr.length });
-  }
-  return res;
-}
 
-/* ============ 日历（ICS）导出 ============ */
+/* ================= 日历 ICS 导出 ================= */
 const icsTs = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00Z';
 const icsEsc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 function buildICS(list) {
@@ -126,49 +122,43 @@ function buildICS(list) {
     if (t.desc) lines.push('DESCRIPTION:' + icsEsc(t.desc));
     if (t.repeat && t.repeat !== 'none') lines.push('RRULE:FREQ:' + ({ daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY' }[t.repeat]));
     const lead = (t.remindLead !== null && t.remindLead !== undefined) ? Number(t.remindLead) : 10;
-    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + lead + 'M', 'DESCRIPTION:' + icsEsc('待办提醒：' + t.title), 'END:VALARM', 'END:VEVENT');
+    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + lead + 'M', 'DESCRIPTION:' + icsEsc('日程提醒：' + t.title), 'END:VALARM', 'END:VEVENT');
   });
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
 }
 function downloadICS(list, name) {
   const valid = list.filter(t => t.due);
-  if (!valid.length) { toast('所选任务都没有截止时间，无法加入日历'); return; }
+  if (!valid.length) { toast('所选日程都没有截止时间，无法加入日历'); return; }
   const safe = String(name).replace(/[\\/:*?"<>|]/g, '_');
   const blob = new Blob([buildICS(valid)], { type: 'text/calendar;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safe + '.ics';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('日历文件已生成，请在手机上打开它添加到系统日历');
+  toast('日历文件已生成，可在手机上导入系统日历');
+}
+function downloadJSON(data, name) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/* ============ 登录态 / API ============ */
+/* ================= 登录态 / API ================= */
 let me = null, tasks = [], fired = {}, timers = [];
 
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    ...opts
-  });
+  const res = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opts });
   let data = {};
   try { data = await res.json(); } catch (e) { }
   if (res.status === 401 && url !== '/api/login') { showAuth('登录状态已失效，请重新登录'); throw new Error('未登录'); }
   if (!res.ok) { const err = new Error(data.error || ('请求失败 ' + res.status)); err.status = res.status; err.data = data; throw err; }
   return data;
 }
-function showAuth(msg) {
-  $('#app').style.display = 'none';
-  $('#auth').style.display = 'flex';
-  if (msg) authError(msg);
-}
-function authError(msg) {
-  const el = $('#authError');
-  if (!msg) { el.classList.remove('show'); el.textContent = ''; return; }
-  el.textContent = msg; el.classList.add('show');
-}
+function showAuth(msg) { $('#app').style.display = 'none'; $('#auth').style.display = 'flex'; if (msg) authError(msg); }
+function authError(msg) { const el = $('#authError'); if (!msg) { el.classList.remove('show'); el.textContent = ''; return; } el.textContent = msg; el.classList.add('show'); }
 
-function normalize(t) { return { remindLead: null, repeat: 'none', source: 'text', nextGenerated: false, tags: [], completed: false, ...t, tags: Array.isArray(t.tags) ? t.tags : [] }; }
+function normalize(t) { return { remindLead: null, repeat: 'none', source: 'text', nextGenerated: false, tags: [], completed: false, deleted: false, ...t, tags: Array.isArray(t.tags) ? t.tags : [] }; }
 
 let saveTimer = null, saving = false;
 function saveTasks() {
@@ -176,60 +166,47 @@ function saveTasks() {
   saveTimer = setTimeout(async () => {
     if (saving) { saveTasks(); return; }
     saving = true;
-    try {
-      await api('/api/tasks', { method: 'PUT', body: JSON.stringify({ tasks }) });
-    } catch (e) {
-      if (e.status !== 401) toast('保存失败：' + e.message);
-    } finally { saving = false; }
+    try { await api('/api/tasks', { method: 'PUT', body: JSON.stringify({ tasks }) }); }
+    catch (e) { if (e.status !== 401) toast('保存失败：' + e.message); }
+    finally { saving = false; }
     scheduleReminders();
-  }, 250);
+  }, 260);
   scheduleReminders();
 }
 
-/* ============ 真实提醒（浏览器通知） ============ */
+/* ================= 浏览器提醒 ================= */
 function updatePermBtn() {
   const ok = 'Notification' in window && Notification.permission === 'granted';
-  $('#permBtn').textContent = ok ? '✅ 提醒已开启' : '🔔 开启浏览器提醒';
+  $('#permBtn').textContent = ok ? '提醒已开启' : '开启浏览器提醒';
 }
 function scheduleReminders() {
   timers.forEach(clearTimeout); timers = [];
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const missed = [];
   tasks.forEach(t => {
-    if (t.completed) return;
+    if (t.completed || t.deleted) return;
     const ra = remindAt(t); if (!ra) return;
     const key = t.id + '|' + t.due, ms = ra.getTime() - Date.now();
-    if (fired[key]) return;
-    if (ms <= 0) {
-      if (Date.now() - ra.getTime() < 7 * 86400000) { missed.push(t.title + '（原提醒 ' + fmt(ra) + '）'); fired[key] = Date.now(); }
-      return;
-    }
-    if (ms > 2147483647) return;
+    if (fired[key] || ms <= 0 || ms > 2147483647) return;
     timers.push(setTimeout(() => {
-      try { new Notification('⏰ 待办提醒：' + t.title, { body: '截止时间：' + (t.due ? fmt(new Date(t.due)) : '未设置') + '　优先级：' + (PL[t.priority] || '中') }); }
-      catch (e) { toast('⏰ 提醒：' + t.title); }
+      try { new Notification('⏰ 日程提醒：' + t.title, { body: '截止：' + fmt(new Date(t.due)) + '　优先级：' + (PL[t.priority] || '中') }); }
+      catch (e) { toast('⏰ ' + t.title); }
       fired[key] = Date.now(); render();
     }, ms));
   });
-  if (missed.length) {
-    $('#missedList').innerHTML = '<ul>' + missed.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul><div class="hint">页面关闭期间到点的提醒不会自动补发，这里列出供你核对。</div>';
-    $('#missedBanner').classList.add('show');
-  }
 }
 $('#permBtn').onclick = async () => {
-  if (!('Notification' in window)) { toast('当前浏览器不支持通知（iOS 需先“添加到主屏幕”）'); return; }
+  if (!('Notification' in window)) { toast('当前浏览器不支持通知（iOS 请先“添加到主屏幕”）'); return; }
   const p = await Notification.requestPermission();
   updatePermBtn();
-  if (p === 'granted') { toast('提醒已开启，将为未完成任务安排通知'); scheduleReminders(); }
-  else toast('未获得通知权限，提醒将以页面内提示显示');
+  if (p === 'granted') { toast('提醒已开启'); scheduleReminders(); } else toast('未获得通知权限');
 };
 
-/* ============ 账户 UI ============ */
+/* ================= 账户 ================= */
 function renderAccount() {
   $('#acctName').textContent = me.username;
   $('#acctUid').textContent = me.uid;
   $('#adminBadge').style.display = me.isAdmin ? 'inline-flex' : 'none';
-  $('#adminBtn').style.display = me.isAdmin ? 'inline' : 'none';
+  $('#adminBtn').style.display = me.isAdmin ? 'inline-block' : 'none';
 }
 let acctMode = 'rename';
 function openAcct(mode) {
@@ -237,15 +214,14 @@ function openAcct(mode) {
   $('#renamePane').style.display = mode === 'rename' ? 'block' : 'none';
   $('#pwdPane').style.display = mode === 'pwd' ? 'block' : 'none';
   $('#adminPane').style.display = mode === 'admin' ? 'block' : 'none';
-  $('#acctSave').style.display = mode === 'admin' ? 'none' : 'inline-block';
+  $('#acctSave').style.display = mode === 'admin' ? 'none' : 'inline-flex';
   $('#acctTitle').textContent = mode === 'rename' ? '修改用户名' : (mode === 'pwd' ? '修改密码' : '全部用户');
   if (mode === 'rename') {
     $('#curName').value = me.username;
     $('#newName').value = '';
-    const t = new Date(me.canRenameAt);
     const ok = me.canRenameNow;
-    $('#renameHint').textContent = ok ? '用户名每 30 天只能修改一次，本次保存后将从今天重新计时。'
-      : '用户名每 30 天只能修改一次，下次可修改时间：' + fmtDay(t) + '。';
+    $('#renameHint').textContent = ok ? '用户名每 30 天只能修改一次，保存后从今天重新计时。'
+      : '用户名每 30 天只能修改一次，下次可修改：' + fmtDay(new Date(me.canRenameAt)) + '。';
     $('#newName').disabled = !ok;
     $('#acctSave').disabled = !ok;
   }
@@ -255,21 +231,20 @@ function openAcct(mode) {
 }
 async function loadAdminUsers() {
   const box = $('#userList');
-  box.innerHTML = '<div class="urow"><span class="u1">加载中…</span></div>';
+  box.innerHTML = '<div class="urow"><span>加载中…</span></div>';
   try {
     const d = await api('/api/admin/users');
     box.innerHTML = d.users.map(u =>
-      '<div class="urow"><div><div class="u1">' + escapeHtml(u.username) + (u.isAdmin ? ' <span class="adm">管理员</span>' : '') + '</div>' +
-      '<div class="u2">' + escapeHtml(u.uid) + '</div></div><div class="u2">' + u.taskCount + ' 项任务</div></div>'
+      '<div class="urow"><div><div>' + escapeHtml(u.username) + (u.isAdmin ? ' <span class="adm">管理员</span>' : '') + '</div>' +
+      '<div class="u2">' + escapeHtml(u.uid) + '</div></div><div class="u2">' + u.taskCount + ' 项</div></div>'
     ).join('');
-  } catch (e) { box.innerHTML = '<div class="urow"><span class="u1">' + escapeHtml(e.message) + '</span></div>'; }
+  } catch (e) { box.innerHTML = '<div class="urow"><span>' + escapeHtml(e.message) + '</span></div>'; }
 }
 $('#acctClose').onclick = $('#acctCancel').onclick = () => $('#acctOverlay').classList.remove('show');
 $('#acctOverlay').onclick = e => { if (e.target === $('#acctOverlay')) $('#acctOverlay').classList.remove('show'); };
 $('#renameBtn').onclick = () => openAcct('rename');
 $('#pwdBtn').onclick = () => openAcct('pwd');
 $('#adminBtn').onclick = () => openAcct('admin');
-
 $('#acctSave').onclick = async () => {
   try {
     if (acctMode === 'rename') {
@@ -277,18 +252,16 @@ $('#acctSave').onclick = async () => {
       if (!name) return toast('请填写新用户名');
       const d = await api('/api/me/username', { method: 'POST', body: JSON.stringify({ username: name }) });
       me = d.user; renderAccount(); $('#acctOverlay').classList.remove('show');
-      toast('用户名已更新为「' + me.username + '」，30 天后可再次修改');
+      toast('用户名已更新，30 天后可再次修改');
     } else if (acctMode === 'pwd') {
       const oldPassword = $('#oldPass').value, newPassword = $('#newPass').value;
       if (!oldPassword || !newPassword) return toast('请填写原密码与新密码');
       await api('/api/me/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
-      $('#acctOverlay').classList.remove('show');
-      toast('密码已修改，其他设备需重新登录');
+      $('#acctOverlay').classList.remove('show'); toast('密码已修改');
     }
   } catch (e) {
-    if (e.status === 429 && e.data && e.data.canRenameAt) {
-      toast('用户名每 30 天只能修改一次，下次可修改：' + fmtDay(new Date(e.data.canRenameAt)));
-    } else toast(e.message);
+    if (e.status === 429 && e.data && e.data.canRenameAt) toast('下次可修改：' + fmtDay(new Date(e.data.canRenameAt)));
+    else toast(e.message);
   }
 };
 $('#logoutBtn').onclick = async () => {
@@ -297,137 +270,345 @@ $('#logoutBtn').onclick = async () => {
   location.reload();
 };
 
-/* ============ 视图状态与渲染 ============ */
-const state = { status: 'all', tag: 'all', search: '', sort: 'deadline', view: 'list', dateFilter: null };
+/* ================= 状态 ================= */
+const state = { view: 'list', status: 'all', priority: 'all', tag: 'all', search: '', sort: 'deadline', batch: false, sel: new Set(), dateFilter: null };
 let calMonth = new Date();
 
+const activeTasks = () => tasks.filter(t => !t.deleted);
+const trashed = () => tasks.filter(t => t.deleted);
+
+function statusMatch(t, st) {
+  if (st === 'done') return !!t.completed;
+  if (st === 'todo') return !t.completed;
+  if (st === 'doing') {
+    if (t.completed || !t.due) return false;
+    return new Date(t.due).getTime() - Date.now() < 72 * 3600 * 1000;
+  }
+  return true;
+}
 function filteredList() {
-  const now = Date.now();
-  return tasks.filter(t => {
-    if (state.status === 'pending' && t.completed) return false;
-    if (state.status === 'completed' && !t.completed) return false;
-    if (state.status === 'overdue' && !(!t.completed && t.due && new Date(t.due).getTime() < now)) return false;
+  return activeTasks().filter(t => {
+    if (!statusMatch(t, state.status)) return false;
+    if (state.priority !== 'all' && t.priority !== state.priority) return false;
     if (state.tag !== 'all' && !(t.tags || []).includes(state.tag)) return false;
-    if (state.dateFilter) { if (!t.due || fmtDay(new Date(t.due)) !== state.dateFilter) return false; }
-    if (state.search) { const q = state.search.toLowerCase(); if (!(t.title + ' ' + t.desc + ' ' + (t.tags || []).join(' ')).toLowerCase().includes(q)) return false; }
+    if (state.dateFilter && (!t.due || fmtDay(new Date(t.due)) !== state.dateFilter)) return false;
+    if (state.search) {
+      const q = state.search.toLowerCase();
+      if (!(t.title + ' ' + (t.desc || '') + ' ' + (t.tags || []).join(' ')).toLowerCase().includes(q)) return false;
+    }
     return true;
   });
 }
 function sortedList(list) {
   const PW = { high: 2, mid: 1, low: 0 };
   const cmp = (a, b) => {
-    if (state.sort === 'priority') return (PW[b.priority] || 0) - (PW[a.priority] || 0);
+    if (state.sort === 'priority') return (PW[b.priority] || 0) - (PW[a.priority] || 0) || dueVal(a) - dueVal(b);
     if (state.sort === 'created') return (b.created || 0) - (a.created || 0);
-    // 默认（含 deadline）：按截止时间升序，无截止时间的排最后
-    return (a.due ? new Date(a.due).getTime() : Infinity) - (b.due ? new Date(b.due).getTime() : Infinity);
+    return dueVal(a) - dueVal(b);
   };
-  return list.sort((a, b) => a.completed !== b.completed ? (a.completed ? 1 : -1) : cmp(a, b));
+  const dueVal = t => t.due ? new Date(t.due).getTime() : Infinity;
+  return list.slice().sort((a, b) => a.completed !== b.completed ? (a.completed ? 1 : -1) : cmp(a, b));
 }
+
+/* ================= 渲染 ================= */
 function render() {
-  const now = Date.now();
-  $('#statAll').textContent = tasks.length;
-  $('#statPending').textContent = tasks.filter(t => !t.completed).length;
-  $('#statOverdue').textContent = tasks.filter(t => !t.completed && t.due && new Date(t.due).getTime() < now).length;
-  $('#statDone').textContent = tasks.filter(t => t.completed).length;
+  const act = activeTasks();
+  const undone = act.filter(t => !t.completed);
+  $('#cntList').textContent = undone.length;
+  $('#cntCal').textContent = act.filter(t => t.due && fmtDay(new Date(t.due)).slice(0, 7) === fmtDay(new Date(calMonth)).slice(0, 7)).length;
+  $('#cntKanban').textContent = undone.length;
+  $('#cntTrash').textContent = trashed().length;
 
-  const tagbar = $('#tagbar'); tagbar.innerHTML = '<span class="tagtitle">标签筛选：</span>';
-  const chip = (v, label, active, fn) => { const b = document.createElement('button'); b.className = 'chip' + (active ? ' active' : ''); b.textContent = label; b.onclick = fn; tagbar.appendChild(b); };
-  chip('all', '全部', state.tag === 'all', () => { state.tag = 'all'; render(); });
-  [...new Set(tasks.flatMap(t => t.tags || []))].sort().forEach(t => chip(t, '#' + t, state.tag === t, () => { state.tag = t; render(); }));
+  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
 
-  const df = $('#dateFilter');
-  if (state.dateFilter) { df.classList.add('show'); $('#dateFilterText').textContent = '📅 仅显示 ' + state.dateFilter + ' 的任务　点击清除 ✕'; }
-  else df.classList.remove('show');
+  const titles = {
+    list: ['你还有 ' + undone.length + ' 项待办', '让 AI 帮你拆解、排序，或一句话批量添加。'],
+    calendar: ['日历视图', '点击某一天，查看当天的日程安排。'],
+    kanban: ['看板', '按优先级分列，一眼看清轻重缓急。'],
+    stats: ['完成统计', '看看最近的进度与完成率。'],
+    trash: ['垃圾箱', '删除的日程先放这里，可随时恢复。']
+  };
+  const t0 = titles[state.view] || titles.list;
+  $('#headTitle').textContent = t0[0];
+  $('#headSub').textContent = t0[1];
 
-  const conflict = findConflicts(tasks);
-  if (conflict.length) { $('#conflictList').innerHTML = '<ul>' + conflict.map(c => '<li>' + escapeHtml(c.day) + '：' + escapeHtml(c.reason) + '</li>').join('') + '</ul>'; $('#conflictBanner').classList.add('show'); }
-  else $('#conflictBanner').classList.remove('show');
+  // 标签下拉
+  const tags = [...new Set(act.flatMap(t => t.tags || []))].sort();
+  const tf = $('#tagFilter');
+  if (tf.dataset.sig !== tags.join('|')) {
+    tf.dataset.sig = tags.join('|');
+    tf.innerHTML = '<option value="all">全部标签</option>' + tags.map(x => '<option value="' + escapeHtml(x) + '">#' + escapeHtml(x) + '</option>').join('');
+  }
+  tf.value = tags.includes(state.tag) ? state.tag : 'all';
+  if (!tags.includes(state.tag)) state.tag = 'all';
+  $('#priorityFilter').value = state.priority;
+  $('#sortBy').value = state.sort;
 
-  const list = sortedList(filteredList());
-  $('#list').style.display = state.view === 'list' ? 'flex' : 'none';
-  $('#calendar').classList.toggle('show', state.view === 'calendar');
-  if (state.view === 'list') renderList(list); else renderCalendar(conflict);
+  const showFilter = state.view === 'list' || state.view === 'kanban';
+  document.querySelector('.filters').style.display = showFilter ? 'flex' : 'none';
+  $('#batchBtn').style.display = state.view === 'list' ? 'inline-block' : 'none';
+  $('#batchBar').classList.toggle('show', state.view === 'list' && state.batch);
+  $('#batchBtn').classList.toggle('on', state.batch);
+  if (state.batch) updateBatchBar();
+
+  const view = $('#view');
+  if (state.view === 'list') renderList(view);
+  else if (state.view === 'kanban') renderKanban(view);
+  else if (state.view === 'calendar') renderCalendar(view);
+  else if (state.view === 'stats') renderStats(view);
+  else renderTrash(view);
 }
-function renderList(list) {
-  const box = $('#list');
-  if (!tasks.length) {
-    box.innerHTML = '<div class="empty"><div class="big">📋</div><div>这是 ' + escapeHtml(me.username) + ' 的私人日程，目前还没有任务</div><div class="hint">点击右上角「＋ 新建任务」开始记录吧，只有你自己能看到这些内容</div></div>';
+
+function emptyBox(icon, title, desc, btnId, btnText) {
+  return '<div class="empty"><div class="ico">' + icon + '</div><h3>' + title + '</h3><p>' + desc + '</p>' +
+    (btnId ? '<button class="btn btn-primary" id="' + btnId + '">' + btnText + '</button>' : '') + '</div>';
+}
+function renderList(box) {
+  const list = sortedList(filteredList());
+  if (!activeTasks().length) {
+    box.innerHTML = emptyBox(ICO.doc, '还没有待办', '点右下角「新建日程」，或直接对我说一句话批量添加。', 'emptyAdd', '＋ 新建日程');
+    $('#emptyAdd').onclick = () => openModal(null);
     return;
   }
-  if (!list.length) { box.innerHTML = '<div class="empty"><div class="big">🗂️</div><div>没有符合条件的任务</div><div class="hint">调整筛选条件，或点击「新建任务」添加一个吧</div></div>'; return; }
+  if (!list.length) {
+    box.innerHTML = emptyBox(ICO.search, '没有符合条件的日程', '换个筛选条件试试，或者新建一条。', 'emptyAdd', '＋ 新建日程');
+    $('#emptyAdd').onclick = () => openModal(null);
+    return;
+  }
   const now = Date.now();
   box.innerHTML = list.map(t => {
     const due = relativeDue(t.due);
     const late = !t.completed && t.due && new Date(t.due).getTime() < now;
     const pc = t.priority === 'high' ? 'b-high' : (t.priority === 'mid' ? 'b-mid' : 'b-low');
     const lead = t.remindLead !== null && t.remindLead !== undefined && t.remindLead !== '';
+    const sel = state.sel.has(t.id);
     return `<div class="task ${t.completed ? 'completed' : ''} ${late ? 'overdue' : ''}">
-      <div class="check ${t.completed ? 'done' : ''}" data-act="toggle" data-id="${t.id}" title="标记完成/未完成">${t.completed ? '✓' : ''}</div>
+      <button class="check ${state.batch ? (sel ? 'done' : '') : (t.completed ? 'done' : '')}" data-act="check" data-id="${t.id}" title="${state.batch ? '选择' : '标记完成'}">${state.batch ? (sel ? '✓' : '') : (t.completed ? '✓' : '')}</button>
       <div class="t-body">
         <h3 class="t-title">${escapeHtml(t.title)}</h3>
         ${t.desc ? `<p class="t-desc">${escapeHtml(t.desc)}</p>` : ''}
-        <div class="badges">
-          <span class="badge ${pc}">优先级 · ${PL[t.priority] || '中'}</span>
-          <span class="badge b-date ${due.cls}">📅 ${escapeHtml(due.label)}</span>
-          ${lead ? `<span class="badge b-remind">🔔 ${Number(t.remindLead) === 0 ? '截止时' : (Number(t.remindLead) >= 1440 ? '提前' + (t.remindLead / 1440) + '天' : (Number(t.remindLead) >= 60 ? '提前' + (t.remindLead / 60) + '小时' : '提前' + t.remindLead + '分钟'))}</span>` : ''}
-          ${t.repeat !== 'none' ? `<span class="badge b-repeat">🔁 ${({ daily: '每天', weekly: '每周', monthly: '每月' }[t.repeat] || '')}</span>` : ''}
-          ${t.source && t.source !== 'text' ? `<span class="badge b-src">${t.source === 'voice' ? '🎤 语音' : '🖼️ 图片'}</span>` : ''}
+        <div class="meta">
+          <span class="badge ${pc}">${PL[t.priority] || '中'}优先级</span>
+          <span class="badge b-date ${due.cls}">${escapeHtml(due.label)}</span>
+          ${lead ? `<span class="badge b-remind">提醒 ${Number(t.remindLead) === 0 ? '截止时' : (Number(t.remindLead) >= 1440 ? '提前' + (t.remindLead / 1440) + '天' : (Number(t.remindLead) >= 60 ? '提前' + (t.remindLead / 60) + '小时' : '提前' + t.remindLead + '分钟'))}</span>` : ''}
+          ${t.repeat !== 'none' ? `<span class="badge b-repeat">重复 · ${({ daily: '每天', weekly: '每周', monthly: '每月' }[t.repeat] || '')}</span>` : ''}
+          ${t.source && t.source !== 'text' ? `<span class="badge b-src">${t.source === 'voice' ? '语音创建' : '图片创建'}</span>` : ''}
+          ${(t.tags || []).map(x => `<span class="t-tag">#${escapeHtml(x)}</span>`).join('')}
         </div>
-        ${(t.tags || []).length ? `<div class="t-tags">${t.tags.map(x => `<span class="t-tag">#${escapeHtml(x)}</span>`).join('')}</div>` : ''}
       </div>
-      <div class="t-actions"><button class="iconbtn" data-act="ics" data-id="${t.id}" title="加入手机日历">📅</button><button class="iconbtn" data-act="edit" data-id="${t.id}" title="编辑">✎</button><button class="iconbtn del" data-act="delete" data-id="${t.id}" title="删除">🗑</button></div>
+      ${state.batch ? '' : `<div class="t-side"><div class="acts">
+        <button class="iconbtn" data-act="ics" data-id="${t.id}" title="加入手机日历">${ICO.cal}</button>
+        <button class="iconbtn" data-act="edit" data-id="${t.id}" title="编辑">${ICO.edit}</button>
+        <button class="iconbtn del" data-act="delete" data-id="${t.id}" title="移入垃圾箱">${ICO.trash}</button>
+      </div></div>`}
     </div>`;
   }).join('');
 }
-function renderCalendar(conflict) {
+
+function renderKanban(box) {
+  const cols = [
+    { key: 'high', label: '高优先级', color: '#ff6b81' },
+    { key: 'mid', label: '中优先级', color: '#ffb020' },
+    { key: 'low', label: '低优先级', color: '#3ddc97' }
+  ];
+  const list = filteredList();
+  box.innerHTML = '<div class="kanban">' + cols.map(c => {
+    const items = sortedList(list.filter(t => (t.priority || 'mid') === c.key));
+    return `<div class="kcol"><h4><span class="dot" style="background:${c.color}"></span>${c.label}<span class="cnt">${items.length}</span></h4>
+      ${items.map(t => `<div class="kcard" data-edit="${t.id}">
+        <p class="kt" style="${t.completed ? 'text-decoration:line-through;opacity:.6' : ''}">${escapeHtml(t.title)}</p>
+        ${t.desc ? `<p class="kd">${escapeHtml(t.desc.slice(0, 40))}</p>` : ''}
+        <div class="kdue">📅 ${escapeHtml(relativeDue(t.due).label)}</div>
+      </div>`).join('') || '<div style="font-size:11.5px;color:#6f6f8a;padding:6px 2px">暂无</div>'}
+    </div>`;
+  }).join('') + '</div>';
+  $$('#view .kcard').forEach(c => c.onclick = () => {
+    const t = tasks.find(x => x.id === c.dataset.edit); if (t) openModal(t);
+  });
+}
+
+function renderCalendar(box) {
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
   const first = new Date(y, m, 1), offset = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
-  const conflictDays = new Set(conflict.map(c => c.day));
-  let html = `<div class="cal-head"><h2>${y} 年 ${m + 1} 月</h2><div class="nav"><button class="cal-nav" id="calPrev">‹ 上月</button><button class="cal-nav" id="calToday">今天</button><button class="cal-nav" id="calNext">下月 ›</button></div></div><div class="cal-grid">`;
+  const todayKey = fmtDay(new Date());
+  let html = `<div class="cal"><div class="cal-head"><h2>${y} 年 ${m + 1} 月</h2>
+    <div style="display:flex;gap:6px"><button class="cal-nav" id="calPrev">‹ 上月</button><button class="cal-nav" id="calToday">今天</button><button class="cal-nav" id="calNext">下月 ›</button></div></div>
+    <div class="cal-grid">`;
   ['一', '二', '三', '四', '五', '六', '日'].forEach(w => html += `<div class="cal-wd">周${w}</div>`);
   for (let i = 0; i < offset; i++) html += '<div class="cal-cell blank"></div>';
-  const todayKey = fmtDay(new Date());
   for (let d = 1; d <= days; d++) {
     const key = fmtDay(new Date(y, m, d));
-    const dayTasks = sortedList(tasks.filter(t => t.due && fmtDay(new Date(t.due)) === key));
+    const dayTasks = sortedList(activeTasks().filter(t => t.due && fmtDay(new Date(t.due)) === key));
+    const late = dayTasks.some(t => !t.completed && new Date(t.due).getTime() < Date.now());
     html += `<div class="cal-cell ${key === todayKey ? 'today' : ''}" data-day="${key}">
-      <div class="dnum">${d}${conflictDays.has(key) ? '<span class="cdot" title="安排冲突"></span>' : ''}</div>
+      <div class="dnum">${d}${late ? '<span class="cdot"></span>' : ''}</div>
       ${dayTasks.slice(0, 3).map(t => `<div class="cal-item ${t.completed ? 'done' : ''}" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>`).join('')}
       ${dayTasks.length > 3 ? `<div class="cal-more">+${dayTasks.length - 3} 项</div>` : ''}
     </div>`;
   }
-  html += '</div>'; $('#calendar').innerHTML = html;
+  html += '</div></div>';
+  box.innerHTML = html;
   $('#calPrev').onclick = () => { calMonth = new Date(y, m - 1, 1); render(); };
   $('#calNext').onclick = () => { calMonth = new Date(y, m + 1, 1); render(); };
   $('#calToday').onclick = () => { calMonth = new Date(); render(); };
-  $$('#calendar .cal-cell[data-day]').forEach(c => c.onclick = () => { state.dateFilter = c.dataset.day; state.view = 'list'; $$('.viewtoggle button').forEach(b => b.classList.toggle('active', b.dataset.view === 'list')); render(); });
+  $$('#view .cal-cell[data-day]').forEach(c => c.onclick = () => {
+    state.dateFilter = state.dateFilter === c.dataset.day ? null : c.dataset.day;
+    if (state.dateFilter) { state.view = 'list'; }
+    render();
+  });
 }
 
-/* ============ 弹窗与表单 ============ */
+function renderStats(box) {
+  const act = activeTasks(), now = Date.now();
+  const total = act.length, done = act.filter(t => t.completed).length;
+  const rate = total ? Math.round(done / total * 100) : 0;
+  const overdue = act.filter(t => !t.completed && t.due && new Date(t.due).getTime() < now).length;
+  const todayDue = act.filter(t => !t.completed && t.due && fmtDay(new Date(t.due)) === fmtDay(new Date())).length;
+  const undone = total - done;
+  const C = 339.292, off = C * (1 - rate / 100);
+  const pr = ['high', 'mid', 'low'].map(k => ({ k, label: PL[k], n: act.filter(t => !t.completed && (t.priority || 'mid') === k).length }));
+  const maxPr = Math.max(1, ...pr.map(x => x.n));
+  const tagCount = {};
+  act.forEach(t => (t.tags || []).forEach(x => tagCount[x] = (tagCount[x] || 0) + 1));
+  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  box.innerHTML = `<div class="stats">
+    <div class="stat-top">
+      <div class="ring-wrap">
+        <div class="ring">
+          <svg width="132" height="132" viewBox="0 0 132 132">
+            <circle cx="66" cy="66" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="12"></circle>
+            <circle cx="66" cy="66" r="54" fill="none" stroke="url(#g1)" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
+            <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#5b8cfa"/>
+            </linearGradient></defs>
+          </svg>
+          <div class="val"><b>${rate}%</b><span>完成率</span></div>
+        </div>
+        <div class="stat-nums">
+          <div class="sn"><b>${total}</b><span>全部日程</span></div>
+          <div class="sn"><b>${undone}</b><span>未完成</span></div>
+          <div class="sn"><b style="color:#5ee3a9">${done}</b><span>已完成</span></div>
+          <div class="sn"><b style="color:#ff8d9c">${overdue}</b><span>已逾期</span></div>
+          <div class="sn"><b style="color:#ffc45c">${todayDue}</b><span>今天截止</span></div>
+          <div class="sn"><b>${trashed().length}</b><span>垃圾箱</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="sec-title">未完成 · 优先级分布</p>
+      <div class="bars">
+        ${pr.map(x => `<div class="barrow"><span>${x.label}优先级</span>
+          <div class="bartrack"><div class="barfill" style="width:${Math.round(x.n / maxPr * 100)}%;background:${x.k === 'high' ? '#ff6b81' : (x.k === 'mid' ? '#ffb020' : '#3ddc97')}"></div></div>
+          <span style="text-align:right">${x.n}</span></div>`).join('')}
+      </div>
+    </div>
+
+    <div>
+      <p class="sec-title">标签分布</p>
+      <div class="tagcloud">${tags.length ? tags.map(([k, v]) => `<span>#${escapeHtml(k)} · ${v}</span>`).join('') : '<span>还没有使用标签</span>'}</div>
+    </div>
+  </div>`;
+}
+
+function renderTrash(box) {
+  const list = trashed().sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  if (!list.length) {
+    box.innerHTML = emptyBox(ICO.trash, '垃圾箱是空的', '删除的日程会先存放在这里，可随时恢复。');
+    return;
+  }
+  box.innerHTML = `<div style="padding:12px 18px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12px;color:#8b8ba6">共 ${list.length} 项 · 可恢复</span>
+      <button class="btn btn-ghost" id="emptyTrash" style="padding:6px 12px;font-size:12px">清空垃圾箱</button>
+    </div>` + list.map(t => {
+      const d = t.deletedAt ? new Date(t.deletedAt) : null;
+      return `<div class="task">
+        <div style="width:19px;flex:0 0 19px;display:grid;place-items:center;opacity:.45">${ICO.trash}</div>
+        <div class="t-body">
+          <h3 class="t-title" style="color:#a9a9c2">${escapeHtml(t.title)}</h3>
+          <div class="meta">
+            <span class="badge b-date">${PL[t.priority] || '中'}优先级</span>
+            ${d ? `<span class="badge b-src">删除于 ${fmt(d)}</span>` : ''}
+            ${(t.tags || []).map(x => `<span class="t-tag">#${escapeHtml(x)}</span>`).join('')}
+          </div>
+        </div>
+        <div class="t-side"><div class="acts">
+          <button class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px" data-act="restore" data-id="${t.id}">恢复</button>
+          <button class="iconbtn del" data-act="purge" data-id="${t.id}" title="彻底删除">✕</button>
+        </div></div>
+      </div>`;
+    }).join('');
+  $('#emptyTrash').onclick = () => {
+    if (!confirm('确定清空垃圾箱？此操作不可恢复。')) return;
+    tasks = tasks.filter(t => !t.deleted);
+    saveTasks(); render(); toast('垃圾箱已清空');
+  };
+}
+
+/* ================= 批量 ================= */
+function updateBatchBar() {
+  $('#batchInfo').textContent = '已选 ' + state.sel.size + ' 项';
+}
+$('#batchBtn').onclick = () => {
+  state.batch = !state.batch;
+  if (!state.batch) state.sel.clear();
+  render();
+};
+$('#batchCancel').onclick = () => { state.batch = false; state.sel.clear(); render(); };
+$('#batchAll').onclick = () => {
+  const list = filteredList();
+  if (state.sel.size === list.length) state.sel.clear();
+  else list.forEach(t => state.sel.add(t.id));
+  render();
+};
+$('#batchDone').onclick = () => {
+  if (!state.sel.size) return toast('请先选择日程');
+  tasks.forEach(t => { if (state.sel.has(t.id)) t.completed = true; });
+  saveTasks(); const n = state.sel.size; state.sel.clear(); render(); toast('已将 ' + n + ' 项标记为完成');
+};
+$('#batchDelete').onclick = () => {
+  if (!state.sel.size) return toast('请先选择日程');
+  const n = state.sel.size;
+  tasks.forEach(t => { if (state.sel.has(t.id)) { t.deleted = true; t.deletedAt = Date.now(); } });
+  saveTasks(); state.sel.clear(); render(); toast('已将 ' + n + ' 项移入垃圾箱');
+};
+
+/* ================= 弹窗与表单 ================= */
 function openModal(task) {
-  $('#modalTitle').textContent = task ? '编辑任务' : '新建任务';
+  $('#modalTitle').textContent = task ? '编辑日程' : '新建日程';
   $('#editId').value = task ? task.id : '';
   $('#fTitle').value = task ? task.title : '';
-  $('#fDesc').value = task ? task.desc : '';
+  $('#fDesc').value = task ? (task.desc || '') : '';
   $('#fTags').value = task ? (task.tags || []).join(', ') : '';
   $('#fDueText').value = ''; $('#fDuePicker').value = task && task.due ? task.due : '';
   $('#fRemind').value = task && task.remindLead !== null && task.remindLead !== undefined ? String(task.remindLead) : '';
   $('#fRepeat').value = task && task.repeat ? task.repeat : 'none';
-  const p = task ? task.priority : 'mid'; $$('input[name=priority]').forEach(r => r.checked = r.value === p); syncPriority(); updatePreview();
-  $('#recog').classList.remove('show'); $('#overlay').classList.add('show'); setTimeout(() => $('#fTitle').focus(), 50);
+  const p = task ? task.priority : 'mid'; $$('input[name=priority]').forEach(r => r.checked = r.value === p);
+  syncPriority(); updatePreview();
+  $('#recog').classList.remove('show'); $('#overlay').classList.add('show');
+  setTimeout(() => $('#fTitle').focus(), 60);
 }
 function closeModal() { $('#overlay').classList.remove('show'); }
-function syncPriority() { $$('#segPriority label').forEach(l => { const r = l.querySelector('input'); l.classList.toggle('sel-high', r.value === 'high' && r.checked); l.classList.toggle('sel-mid', r.value === 'mid' && r.checked); l.classList.toggle('sel-low', r.value === 'low' && r.checked); }); }
+function syncPriority() {
+  $$('#segPriority label').forEach(l => {
+    const r = l.querySelector('input');
+    l.classList.toggle('sel-high', r.value === 'high' && r.checked);
+    l.classList.toggle('sel-mid', r.value === 'mid' && r.checked);
+    l.classList.toggle('sel-low', r.value === 'low' && r.checked);
+  });
+}
 function updatePreview() {
   const txt = $('#fDueText').value.trim(), pv = $('#duePreview');
-  const t = tasks.find(x => x.id === $('#editId').value);
   if (!txt) { pv.className = 'preview'; pv.textContent = ''; return; }
+  const t = tasks.find(x => x.id === $('#editId').value);
   const r = parseNaturalTime(txt, t ? t.due : null);
   if (r) { pv.className = 'preview ok'; pv.textContent = '✓ 解析为：' + fmt(r.date) + '（' + WD[r.date.getDay()] + '）'; $('#fDuePicker').value = fmtInput(r.date); }
-  else { pv.className = 'preview err'; pv.textContent = '✗ 无法识别，请使用“明天 18:00”这类表达，或用右侧日期选择器'; }
+  else { pv.className = 'preview err'; pv.textContent = '✗ 无法识别，试试“明天 18:00”这类表达'; }
 }
 
-/* ============ 语音 / 图片识别 ============ */
+/* 语音 / 图片 */
 function showRecognition(text, source, loading) {
   const box = $('#recog'); box.classList.add('show');
   $('#recogTitle').textContent = loading ? '识别中…' : (source === 'voice' ? '🎤 语音识别结果 · 请确认' : '🖼️ 图片文字识别结果 · 请确认');
@@ -436,108 +617,127 @@ function showRecognition(text, source, loading) {
   const ex = extractFromText(text);
   $('#recogTask').value = ex.title; $('#recogTime').value = ex.timeText;
   const pv = $('#recogPreview');
-  if (ex.parsed) { pv.className = 'preview ok'; pv.textContent = '✓ 时间解析：' + fmt(ex.parsed.date) + '（' + WD[ex.parsed.date.getDay()] + '）'; }
-  else { pv.className = 'preview err'; pv.textContent = '⚠ 未识别到时间，可手动输入时间表达'; }
+  if (ex.parsed) { pv.className = 'preview ok'; pv.textContent = '✓ 时间解析：' + fmt(ex.parsed.date); }
+  else { pv.className = 'preview err'; pv.textContent = '⚠ 未识别到时间，可手动填写'; }
 }
 $('#voiceBtn').onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast('当前浏览器不支持语音识别，请使用 Chrome / Edge'); return; }
+  if (!SR) { toast('当前浏览器不支持语音识别，请用 Chrome / Edge'); return; }
   const rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = false;
   rec.onresult = e => showRecognition(e.results[0][0].transcript, 'voice', false);
   rec.onerror = e => toast('语音识别失败：' + e.error);
-  rec.onstart = () => toast('请开始说出任务…');
+  rec.onstart = () => toast('请开始说出日程…');
   rec.start();
 };
 $('#imageBtn').onclick = () => $('#imageFile').click();
 $('#imageFile').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
-  showRecognition('正在加载图片识别组件并识别文字，请稍候…', 'image', true);
+  showRecognition('正在加载识别组件并识别文字…', 'image', true);
   try {
-    if (!window.Tesseract) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('CDN 加载失败')); document.head.appendChild(s); });
+    if (!window.Tesseract) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('CDN 失败')); document.head.appendChild(s); });
     const worker = await Tesseract.createWorker('chi_sim');
     const { data } = await worker.recognize(file); await worker.terminate();
     showRecognition(data.text || '（未识别到文字）', 'image', false);
-  } catch (err) { $('#recog').classList.remove('show'); toast('图片识别需要联网加载组件，当前失败，请手动填写'); }
+  } catch (err) { $('#recog').classList.remove('show'); toast('图片识别需要联网，当前失败，请手动填写'); }
   e.target.value = '';
 };
 $('#recogCancel').onclick = () => $('#recog').classList.remove('show');
 $('#recogFill').onclick = () => {
   $('#fTitle').value = $('#recogTask').value.trim() || $('#fTitle').value;
   $('#fDueText').value = $('#recogTime').value.trim();
-  updatePreview();
-  $('#recog').classList.remove('show');
-  toast('已填入表单，请核对后保存');
+  updatePreview(); $('#recog').classList.remove('show'); toast('已填入，请核对后保存');
 };
 
-/* ============ 事件绑定 ============ */
-$('#addBtn').onclick = () => openModal(null);
-$('#closeModal').onclick = closeModal; $('#cancelModal').onclick = closeModal;
+/* ================= 事件 ================= */
+$('#addBtn').onclick = $('#addBtn2').onclick = () => openModal(null);
+$('#closeModal').onclick = $('#cancelModal').onclick = closeModal;
 $('#overlay').onclick = e => { if (e.target === $('#overlay')) closeModal(); };
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  closeModal(); $('#acctOverlay').classList.remove('show');
-});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); $('#acctOverlay').classList.remove('show'); } });
 $$('input[name=priority]').forEach(r => r.onchange = syncPriority);
 $('#fDueText').addEventListener('input', updatePreview);
 $('#fDuePicker').addEventListener('change', () => { $('#fDueText').value = ''; $('#duePreview').className = 'preview'; });
-$('#tagSuggest').onclick = e => { if (e.target.tagName === 'SPAN') { const inp = $('#fTags'), cur = inp.value.split(/[,，]/).map(x => x.trim()).filter(Boolean), tag = e.target.textContent; if (!cur.includes(tag)) cur.push(tag); inp.value = cur.join(', '); } };
+$('#tagSuggest').onclick = e => {
+  if (e.target.tagName !== 'SPAN') return;
+  const inp = $('#fTags'), cur = inp.value.split(/[,，]/).map(x => x.trim()).filter(Boolean), tag = e.target.textContent;
+  if (!cur.includes(tag)) cur.push(tag);
+  inp.value = cur.join(', ');
+};
 
 $('#saveBtn').onclick = () => {
-  const title = $('#fTitle').value.trim(); if (!title) { toast('请填写任务标题'); $('#fTitle').focus(); return; }
+  const title = $('#fTitle').value.trim();
+  if (!title) { toast('请填写日程标题'); $('#fTitle').focus(); return; }
   const txt = $('#fDueText').value.trim(), editId = $('#editId').value;
   const old = tasks.find(x => x.id === editId);
   let due = $('#fDuePicker').value || null;
-  if (txt) { const r = parseNaturalTime(txt, old ? old.due : null); if (!r) { toast('时间格式无法识别，请检查或清空后重新选择'); return; } due = fmtInput(r.date); }
+  if (txt) { const r = parseNaturalTime(txt, old ? old.due : null); if (!r) { toast('时间无法识别，请检查'); return; } due = fmtInput(r.date); }
   const data = {
-    title, desc: $('#fDesc').value.trim(), due, priority: ($('input[name=priority]:checked') || {}).value || 'mid',
+    title, desc: $('#fDesc').value.trim(), due,
+    priority: ($('input[name=priority]:checked') || {}).value || 'mid',
     tags: $('#fTags').value.split(/[,，]/).map(x => x.trim()).filter(Boolean),
     remindLead: $('#fRemind').value === '' ? null : Number($('#fRemind').value),
     repeat: $('#fRepeat').value || 'none'
   };
   if (old) Object.assign(old, data);
-  else tasks.push({ id: uid(), ...data, completed: false, created: Date.now(), source: 'text', nextGenerated: false });
-  saveTasks(); closeModal(); render(); toast(old ? '任务已更新，提醒已按新时间重新安排' : '任务已创建（仅自己可见）');
+  else tasks.push({ id: uid(), ...data, completed: false, created: Date.now(), source: 'text', nextGenerated: false, deleted: false });
+  saveTasks(); closeModal(); render(); toast(old ? '日程已更新' : '日程已创建');
 };
 
-$('#list').addEventListener('click', e => {
+$('#view').addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const id = el.dataset.id, act = el.dataset.act, t = tasks.find(x => x.id === id); if (!t) return;
-  if (act === 'toggle') {
+
+  if (act === 'check') {
+    if (state.batch) {
+      if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id);
+      render(); return;
+    }
     t.completed = !t.completed;
-    if (t.completed && t.repeat && t.repeat !== 'none' && !t.nextGenerated) {
-      if (t.due) {
-        tasks.push({ ...t, id: uid(), due: nextDue(t.due, t.repeat), completed: false, created: Date.now(), nextGenerated: false, source: t.source });
-        t.nextGenerated = true; toast('已完成，并自动生成下一次任务');
-      } else toast('已标记完成（未设置截止时间，无法生成下一次）');
-    } else toast(t.completed ? '已标记完成' : '已恢复为进行中');
+    t.completedAt = t.completed ? Date.now() : null;
+    if (t.completed && t.repeat && t.repeat !== 'none' && !t.nextGenerated && t.due) {
+      tasks.push({ ...t, id: uid(), due: nextDue(t.due, t.repeat), completed: false, completedAt: null, created: Date.now(), nextGenerated: false, deleted: false });
+      t.nextGenerated = true;
+      toast('已完成，并生成下一次');
+    } else toast(t.completed ? '已标记完成' : '已恢复为待办');
+    saveTasks(); render(); return;
   }
   if (act === 'edit') { openModal(t); return; }
-  if (act === 'ics') {
-    if (!t.due) { toast('该任务没有截止时间，请先编辑设置时间'); return; }
-    downloadICS([t], t.title); return;
-  }
+  if (act === 'ics') { if (!t.due) { toast('该日程没有时间，请先设置'); return; } downloadICS([t], t.title); return; }
   if (act === 'delete') {
-    if (!confirm('确定删除任务「' + t.title + '」吗？此操作不可撤销。')) return;
-    tasks = tasks.filter(x => x.id !== id); toast('任务已删除');
+    if (!confirm('将「' + t.title + '」移入垃圾箱？')) return;
+    t.deleted = true; t.deletedAt = Date.now();
+    saveTasks(); render(); toast('已移入垃圾箱，可在垃圾箱恢复');
+    return;
   }
-  saveTasks(); render();
+  if (act === 'restore') { t.deleted = false; t.deletedAt = null; saveTasks(); render(); toast('已恢复'); return; }
+  if (act === 'purge') {
+    if (!confirm('彻底删除「' + t.title + '」？不可恢复。')) return;
+    tasks = tasks.filter(x => x.id !== id); saveTasks(); render(); toast('已彻底删除');
+  }
 });
 
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; $$('.tab').forEach(x => x.classList.remove('active')); b.classList.add('active'); state.status = b.dataset.status; render(); });
-$$('.viewtoggle button').forEach(b => b.onclick = () => { $$('.viewtoggle button').forEach(x => x.classList.remove('active')); b.classList.add('active'); state.view = b.dataset.view; render(); });
-$('#dateFilter').onclick = () => { state.dateFilter = null; render(); };
+$('#nav').addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]'); if (!b) return;
+  state.view = b.dataset.view; state.batch = false; state.sel.clear();
+  if (state.view !== 'list') state.dateFilter = null;
+  render();
+});
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  $$('.tab').forEach(x => x.classList.remove('active')); b.classList.add('active');
+  state.status = b.dataset.status; render();
+});
+$('#priorityFilter').onchange = e => { state.priority = e.target.value; render(); };
+$('#tagFilter').onchange = e => { state.tag = e.target.value; render(); };
+$('#sortBy').onchange = e => { state.sort = e.target.value; render(); };
 $('#search').addEventListener('input', e => { state.search = e.target.value.trim(); render(); });
-$('#sortBy').addEventListener('change', e => { state.sort = e.target.value; render(); });
-$('#exportIcs').onclick = () => downloadICS(sortedList(filteredList()), 'smart-todo-日历');
+$('#searchBtn').onclick = () => { state.search = $('#search').value.trim(); render(); };
 
-/* ============ 数据备份 / 恢复 ============ */
-$('#backupBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'smart-todo-backup.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('备份文件已下载');
-};
+/* 侧栏功能按钮 */
+$('#planBtn').onclick = () => toast('当前为标准版 · 数据存于你自己的服务器');
+$('#tutBtn').onclick = () => toast('支持自然语言（明天18:00 / 下周一）、语音与图片导入、日历导出');
+$('#agentBtn').onclick = () => { openModal(null); toast('在「截止时间」里说人话即可，例如：下周三下午三点'); };
+$('#aiBtn').onclick = () => toast('AI 助手需接入模型 API，当前未启用');
+$('#backupBtn').onclick = () => { downloadJSON(tasks, 'smart-todo-backup.json'); toast('已导出全部数据（含垃圾箱）'); };
 $('#restoreBtn').onclick = () => $('#restoreFile').click();
 $('#restoreFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -546,60 +746,60 @@ $('#restoreFile').onchange = e => {
     try {
       const arr = JSON.parse(r.result);
       if (!Array.isArray(arr)) throw new Error('bad');
-      tasks = arr.map(normalize); saveTasks(); render();
-      toast('已导入 ' + tasks.length + ' 条任务到当前账户');
-    } catch (err) { toast('备份文件格式不正确'); }
+      tasks = arr.map(normalize); saveTasks(); render(); toast('已导入 ' + tasks.length + ' 条日程');
+    } catch (err) { toast('文件格式不正确'); }
   };
   r.readAsText(f); e.target.value = '';
 };
+$('#exportIcs').onclick = () => downloadICS(sortedList(filteredList()), 'smart-todo-日历');
+$('#exportWeekBtn').onclick = () => {
+  const now = new Date(), day = (now.getDay() + 6) % 7;
+  const start = new Date(now); start.setDate(now.getDate() - day); start.setHours(0, 0, 0, 0);
+  const end = new Date(start); end.setDate(start.getDate() + 7);
+  const week = activeTasks().filter(t => t.due && new Date(t.due) >= start && new Date(t.due) < end);
+  if (!week.length) { toast('本周没有日程'); return; }
+  downloadJSON(week, '本周日程.json');
+  toast('已导出本周 ' + week.length + ' 条日程');
+};
 
-/* ============ 登录 / 注册交互 ============ */
-$$('.atab').forEach(b => b.onclick = () => {
-  $$('.atab').forEach(x => x.classList.remove('active')); b.classList.add('active');
+/* ================= 登录 / 注册 ================= */
+$$('.auth-tabs button').forEach(b => b.onclick = () => {
+  $$('.auth-tabs button').forEach(x => x.classList.remove('active')); b.classList.add('active');
   const isLogin = b.dataset.mode === 'login';
   $('#loginForm').style.display = isLogin ? 'block' : 'none';
   $('#registerForm').style.display = isLogin ? 'none' : 'block';
   authError('');
 });
 $('#loginForm').onsubmit = async e => {
-  e.preventDefault();
-  authError('');
+  e.preventDefault(); authError('');
   try {
     await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#loginName').value.trim(), password: $('#loginPass').value }) });
     await boot();
   } catch (err) { authError(err.message); }
 };
 $('#registerForm').onsubmit = async e => {
-  e.preventDefault();
-  authError('');
+  e.preventDefault(); authError('');
   const name = $('#regName').value.trim(), p1 = $('#regPass').value, p2 = $('#regPass2').value;
   if (p1 !== p2) return authError('两次输入的密码不一致');
   try {
     const d = await api('/api/register', { method: 'POST', body: JSON.stringify({ username: name, password: p1 }) });
-    const tip = d.isFirstAdmin ? '注册成功，你是首个用户，已自动获得管理员身份' : '注册成功，已为你分配 UID';
     await boot();
-    toast(tip + '：' + d.user.uid);
+    toast((d.isFirstAdmin ? '注册成功，你是首位用户，已获得管理员身份' : '注册成功') + '：' + d.user.uid);
   } catch (err) { authError(err.message); }
 };
 
-/* ============ 启动 ============ */
+/* ================= 启动 ================= */
 async function boot() {
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
     if (!r.ok) { showAuth(); return; }
-    const d = await r.json();
-    me = d.user;
+    me = (await r.json()).user;
     const tr = await fetch('/api/tasks', { credentials: 'same-origin' });
-    const td = await tr.json();
-    tasks = (td.tasks || []).map(normalize);
+    tasks = ((await tr.json()).tasks || []).map(normalize);
     $('#auth').style.display = 'none';
-    $('#app').style.display = 'block';
-    renderAccount();
-    updatePermBtn();
-    render();
-    scheduleReminders();
+    $('#app').style.display = 'flex';
+    renderAccount(); updatePermBtn(); render(); scheduleReminders();
   } catch (e) { showAuth(); }
 }
-
 boot();
 setInterval(() => { if (me) scheduleReminders(); }, 60000);

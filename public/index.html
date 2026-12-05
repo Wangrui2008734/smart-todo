@@ -2,8 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>智能待办 · 多用户版</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07070b">
+<title>智能日程助手</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,153 +13,190 @@
 <div class="auth" id="auth">
   <div class="auth-card">
     <div class="auth-brand">
-      <div class="logo">📝</div>
-      <h1>智能待办</h1>
-      <p>每个人的日程，只属于自己</p>
+      <div class="logo">✓</div>
+      <h1>智能日程助手</h1>
+      <p>AI 驱动的日程管理 · 数据只属于你自己</p>
     </div>
     <div class="auth-tabs">
-      <button class="atab active" data-mode="login">登录</button>
-      <button class="atab" data-mode="register">注册</button>
+      <button class="active" data-mode="login">登录</button>
+      <button data-mode="register">注册</button>
     </div>
 
-    <form id="loginForm" class="auth-form">
+    <form id="loginForm">
       <div class="field"><label>用户名</label><input type="text" id="loginName" autocomplete="username" placeholder="输入用户名" required></div>
       <div class="field"><label>密码</label><input type="password" id="loginPass" autocomplete="current-password" placeholder="输入密码" required></div>
       <button class="btn btn-primary auth-submit" type="submit">登录</button>
-      <p class="auth-tip">还没有账号？点上方「注册」创建，数据独立互不可见。</p>
+      <p class="auth-tip">还没有账号？点上方「注册」创建，每人数据独立互不可见。</p>
     </form>
 
-    <form id="registerForm" class="auth-form" style="display:none">
+    <form id="registerForm" style="display:none">
       <div class="field"><label>用户名 <span class="req">*</span></label><input type="text" id="regName" autocomplete="username" placeholder="2-16 位中文、字母、数字或下划线" required></div>
       <div class="field"><label>密码 <span class="req">*</span></label><input type="password" id="regPass" autocomplete="new-password" placeholder="至少 6 位" required></div>
       <div class="field"><label>确认密码 <span class="req">*</span></label><input type="password" id="regPass2" autocomplete="new-password" placeholder="再输入一次" required></div>
       <button class="btn btn-primary auth-submit" type="submit">注册并进入</button>
-      <p class="auth-tip" id="firstTip">系统会为你分配一个唯一 UID；用户名每 30 天可修改一次。</p>
+      <p class="auth-tip">系统会分配唯一 UID；用户名每 30 天可修改一次。</p>
     </form>
 
     <div class="auth-error" id="authError"></div>
   </div>
 </div>
 
-<!-- ============ 应用主体 ============ -->
-<div class="wrap" id="app" style="display:none">
+<!-- ============ 主体 ============ -->
+<div class="shell" id="app" style="display:none">
 
-  <header class="hero">
-    <div class="hero-row">
+  <aside class="rail">
+    <div class="brand">
+      <div class="logo">✓</div>
       <div>
-        <h1>📝 智能待办</h1>
-        <p>增删改查 · 优先级与标签 · 截止时间排序 · 真实提醒 · 日历视图</p>
-      </div>
-      <div class="hero-side">
-        <div class="acct" id="acct">
-          <div class="acct-info">
-            <div class="acct-name"><span id="acctName">-</span><span class="adm" id="adminBadge" style="display:none">管理员</span></div>
-            <div class="acct-uid">UID <b id="acctUid">-</b></div>
-          </div>
-          <div class="acct-btns">
-            <button class="acct-btn" id="renameBtn" title="用户名每 30 天可修改一次">改用户名</button>
-            <button class="acct-btn" id="pwdBtn" title="修改登录密码">改密码</button>
-            <button class="acct-btn" id="adminBtn" style="display:none" title="查看全部用户">用户</button>
-            <button class="acct-btn danger" id="logoutBtn">退出</button>
-          </div>
-        </div>
-        <button class="perm" id="permBtn">🔔 开启浏览器提醒</button>
+        <div class="bname">智能日程助手</div>
+        <div class="bver">AI 驱动的日程管理 · v2.0</div>
       </div>
     </div>
-  </header>
 
-  <div class="banner missed" id="missedBanner"><button onclick="this.parentNode.classList.remove('show')">✕</button><b>⏰ 停机期间错过的提醒</b><div id="missedList"></div></div>
-  <div class="banner conflict" id="conflictBanner"><button onclick="this.parentNode.classList.remove('show')">✕</button><b>⚠️ 时间安排冲突提示</b><div id="conflictList"></div></div>
+    <div class="rail-top">
+      <button class="chip-ver" id="planBtn">标准版 <span>›</span></button>
+      <button class="chip-tut" id="tutBtn">新手教程</button>
+    </div>
 
-  <section class="stats">
-    <div class="stat all"><div class="label">全部任务</div><div class="num" id="statAll">0</div></div>
-    <div class="stat pending"><div class="label">待完成</div><div class="num" id="statPending">0</div></div>
-    <div class="stat overdue"><div class="label">已逾期</div><div class="num" id="statOverdue">0</div></div>
-    <div class="stat done"><div class="label">已完成</div><div class="num" id="statDone">0</div></div>
-  </section>
+    <nav class="nav" id="nav">
+      <button data-view="list" class="active"><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></i>列表<span class="count" id="cntList">0</span></button>
+      <button data-view="calendar"><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></i>日历<span class="count" id="cntCal">0</span></button>
+      <button data-view="kanban"><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="8" rx="1.5"/></svg></i>看板<span class="count" id="cntKanban">0</span></button>
+      <button data-view="stats"><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-6"/></svg></i>统计</button>
+      <button data-view="trash"><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></i>垃圾箱<span class="count" id="cntTrash">0</span></button>
+    </nav>
 
-  <section class="panel">
-    <div class="toolbar">
-      <div class="search"><span class="ico">🔍</span><input type="text" id="search" placeholder="搜索标题、描述或标签…"></div>
-      <select id="sortBy">
-        <option value="deadline">截止时间（推荐）</option>
-        <option value="priority">优先级</option>
-        <option value="created">创建时间</option>
-      </select>
-      <div class="viewtoggle"><button class="active" data-view="list">☰ 列表</button><button data-view="calendar">📅 日历</button></div>
-      <button class="btn btn-ghost" id="exportIcs" title="把当前筛选的任务导出为 .ics，导入手机系统日历">📅 导出日历</button>
-      <button class="btn btn-ghost" id="backupBtn" title="导出任务数据为 JSON 文件">⬆️ 备份</button>
-      <button class="btn btn-ghost" id="restoreBtn" title="从备份文件恢复任务数据">⬇️ 恢复</button>
+    <div class="rail-spacer"></div>
+
+    <div class="acct">
+      <div class="acct-name"><span id="acctName">-</span><span class="adm" id="adminBadge" style="display:none">管理员</span></div>
+      <div class="acct-uid">UID <span id="acctUid">-</span></div>
+      <div class="acct-btns">
+        <button class="acct-btn" id="renameBtn" title="用户名每 30 天可改一次">改名</button>
+        <button class="acct-btn" id="pwdBtn">改密码</button>
+        <button class="acct-btn" id="adminBtn" style="display:none">用户</button>
+        <button class="acct-btn danger" id="logoutBtn">退出</button>
+      </div>
+    </div>
+
+    <div class="rail-actions">
+      <button class="btn btn-primary" id="addBtn">＋ 新建日程</button>
+      <button class="rail-btn" id="agentBtn">日程 Agent</button>
+      <button class="rail-btn" id="aiBtn">AI 助手</button>
+      <button class="rail-btn" id="restoreBtn">导入</button>
+      <button class="rail-btn" id="permBtn">开启浏览器提醒</button>
+      <div class="rail-row">
+        <button class="rail-btn" id="backupBtn">JSON 备份</button>
+        <button class="rail-btn" id="exportIcs">导出日历</button>
+      </div>
+      <button class="rail-btn" id="exportWeekBtn">导出本周数据</button>
       <input type="file" id="restoreFile" accept="application/json,.json" style="display:none">
-      <button class="btn btn-primary" id="addBtn">＋ 新建任务</button>
     </div>
-    <div class="tabs" id="tabs">
-      <button class="tab active" data-status="all">全部</button>
-      <button class="tab" data-status="pending">进行中</button>
-      <button class="tab" data-status="completed">已完成</button>
-      <button class="tab" data-status="overdue">已逾期</button>
-    </div>
-    <div class="tagbar" id="tagbar"><span class="tagtitle">标签筛选：</span></div>
-    <div class="datefilter" id="dateFilter"><span id="dateFilterText"></span></div>
-  </section>
+  </aside>
 
-  <section class="list" id="list"></section>
-  <section class="calendar" id="calendar"></section>
+  <main class="main">
+    <header class="head">
+      <div>
+        <h1 id="headTitle">你还有 0 项待办</h1>
+        <p id="headSub">让 AI 帮你拆解、排序，或一句话批量添加。</p>
+      </div>
+      <button class="btn btn-primary" id="addBtn2">＋ 新建日程</button>
+    </header>
+
+    <div class="searchbar">
+      <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
+      <input type="text" id="search" placeholder="搜索日程、备注或标签...">
+      <button id="searchBtn">搜索</button>
+    </div>
+
+    <div class="filters">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-status="all">全部</button>
+        <button class="tab" data-status="todo">待办</button>
+        <button class="tab" data-status="doing">进行中</button>
+        <button class="tab" data-status="done">已完成</button>
+      </div>
+      <select class="sel" id="priorityFilter">
+        <option value="all">全部优先级</option>
+        <option value="high">高优先级</option>
+        <option value="mid">中优先级</option>
+        <option value="low">低优先级</option>
+      </select>
+      <select class="sel" id="tagFilter"><option value="all">全部标签</option></select>
+      <select class="sel" id="sortBy">
+        <option value="deadline">按截止时间</option>
+        <option value="priority">按优先级</option>
+        <option value="created">按创建时间</option>
+      </select>
+      <span class="grow"></span>
+      <button class="batch-btn" id="batchBtn">批量管理</button>
+    </div>
+
+    <div class="batchbar" id="batchBar">
+      <span id="batchInfo">已选 0 项</span>
+      <button id="batchAll">全选</button>
+      <button id="batchDone">标记完成</button>
+      <button id="batchDelete">移入垃圾箱</button>
+      <button id="batchCancel">退出</button>
+    </div>
+
+    <section class="view" id="view"></section>
+  </main>
 </div>
 
-<!-- ============ 任务编辑弹窗 ============ -->
+<!-- ============ 任务弹窗 ============ -->
 <div class="overlay" id="overlay">
   <div class="modal" role="dialog" aria-modal="true">
-    <div class="m-head"><h2 id="modalTitle">新建任务</h2><button class="m-close" id="closeModal">✕</button></div>
+    <div class="m-head"><h2 id="modalTitle">新建日程</h2><button class="m-close" id="closeModal">✕</button></div>
     <div class="m-body">
-      <form id="taskForm">
+      <form id="taskForm" onsubmit="return false">
         <input type="hidden" id="editId">
         <div class="srcline">
-          <button type="button" class="srcbtn" id="voiceBtn">🎤 语音说出任务</button>
+          <button type="button" class="srcbtn" id="voiceBtn">🎤 语音说出日程</button>
           <button type="button" class="srcbtn" id="imageBtn">🖼️ 从图片导入</button>
           <input type="file" id="imageFile" accept="image/*" style="display:none">
         </div>
         <div class="recog" id="recog">
           <h3 id="recogTitle">识别结果 · 请确认后填入</h3>
           <div class="raw" id="recogRaw"></div>
-          <input type="text" id="recogTask" placeholder="识别出的任务标题">
+          <input type="text" id="recogTask" placeholder="识别出的日程标题">
           <input type="text" id="recogTime" placeholder="识别出的时间表达，如 明天 18:00">
           <div class="preview" id="recogPreview"></div>
           <div class="recog-actions"><button type="button" class="btn btn-ghost" id="recogCancel">取消</button><button type="button" class="btn btn-primary" id="recogFill">填入表单</button></div>
         </div>
-        <div class="field"><label>任务标题 <span class="req">*</span></label><input type="text" id="fTitle" placeholder="例如：完成项目实践报告" required maxlength="80"></div>
-        <div class="field"><label>任务描述</label><textarea id="fDesc" placeholder="补充细节、验收标准…"></textarea></div>
+        <div class="field"><label>日程标题 <span class="req">*</span></label><input type="text" id="fTitle" placeholder="例如：完成项目实践报告" maxlength="80"></div>
+        <div class="field"><label>备注</label><textarea id="fDesc" placeholder="补充细节、验收标准…"></textarea></div>
         <div class="field">
-          <label>截止日期与时间（支持自然语言）</label>
-          <div class="row2"><input type="text" id="fDueText" placeholder="如：明天 18:00、下周一、推迟半小时"><input type="datetime-local" id="fDuePicker" title="精确选择"></div>
-          <div class="hint">试试“今天”“明晚七点”“下周一”“3天后”；编辑时“推迟半小时”按原截止时间推算</div>
+          <label>截止时间（支持自然语言）</label>
+          <div class="row2"><input type="text" id="fDueText" placeholder="明天 18:00、下周一、推迟半小时"><input type="datetime-local" id="fDuePicker"></div>
+          <div class="hint">试试“今天”“明晚七点”“下周一”“3天后”；编辑时“推迟半小时”按原时间推算</div>
           <div class="preview" id="duePreview"></div>
         </div>
         <div class="row2">
           <div class="field"><label>提醒</label><select id="fRemind">
             <option value="">不提醒</option><option value="0">截止时提醒</option><option value="10">提前 10 分钟</option><option value="60">提前 1 小时</option><option value="1440">提前 1 天</option>
-          </select><div class="hint">需开启浏览器通知权限</div></div>
+          </select></div>
           <div class="field"><label>重复</label><select id="fRepeat">
             <option value="none">不重复</option><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option>
-          </select><div class="hint">完成时自动生成下一次</div></div>
+          </select></div>
         </div>
         <div class="field"><label>优先级</label>
           <div class="seg" id="segPriority">
-            <label data-p="high" class="sel-high"><input type="radio" name="priority" value="high"><span>🔴 高</span></label>
-            <label data-p="mid" class="sel-mid"><input type="radio" name="priority" value="mid" checked><span>🟠 中</span></label>
-            <label data-p="low" class="sel-low"><input type="radio" name="priority" value="low"><span>🟢 低</span></label>
+            <label data-p="high" class="sel-high"><input type="radio" name="priority" value="high"><span>高</span></label>
+            <label data-p="mid" class="sel-mid"><input type="radio" name="priority" value="mid" checked><span>中</span></label>
+            <label data-p="low" class="sel-low"><input type="radio" name="priority" value="low"><span>低</span></label>
           </div>
         </div>
-        <div class="field"><label>标签（用逗号分隔）</label><input type="text" id="fTags" placeholder="例如：工作, 学习, 项目实践">
+        <div class="field"><label>标签（逗号分隔）</label><input type="text" id="fTags" placeholder="工作, 学习, 项目实践">
           <div class="tag-suggest" id="tagSuggest"><span>工作</span><span>学习</span><span>生活</span><span>项目实践</span><span>紧急</span></div>
         </div>
       </form>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" id="cancelModal">取消</button><button class="btn btn-primary" id="saveBtn">保存任务</button></div>
+    <div class="m-foot"><button class="btn btn-ghost" id="cancelModal">取消</button><button class="btn btn-primary" id="saveBtn">保存日程</button></div>
   </div>
 </div>
 
-<!-- ============ 账户设置弹窗 ============ -->
+<!-- ============ 账户弹窗 ============ -->
 <div class="overlay" id="acctOverlay">
   <div class="modal small" role="dialog" aria-modal="true">
     <div class="m-head"><h2 id="acctTitle">账户设置</h2><button class="m-close" id="acctClose">✕</button></div>
@@ -183,7 +221,6 @@
 </div>
 
 <div id="toast"></div>
-
 <script src="app.js"></script>
 </body>
 </html>
