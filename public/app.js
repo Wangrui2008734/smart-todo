@@ -649,13 +649,29 @@ function showRecognition(text, source, loading) {
   else { pv.className = 'preview err'; pv.textContent = '⚠ 未识别到时间，可手动填写'; }
 }
 $('#voiceBtn').onclick = () => {
+  if (!window.isSecureContext) {
+    toast('语音输入需要 HTTPS：请用 https:// 开头的地址打开（局域网 IP 不行）');
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast('当前浏览器不支持语音识别，请用 Chrome / Edge'); return; }
+  if (!SR) {
+    toast('当前浏览器不支持语音识别：请用 Android 的 Chrome，或直接用键盘上的麦克风听写');
+    return;
+  }
   const rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = false;
   rec.onresult = e => showRecognition(e.results[0][0].transcript, 'voice', false);
-  rec.onerror = e => toast('语音识别失败：' + e.error);
+  rec.onerror = e => {
+    const map = {
+      'not-allowed': '麦克风被拒绝：请在浏览器设置里允许本站使用麦克风（微信内置浏览器不支持，请用系统浏览器打开）',
+      'service-not-allowed': '浏览器限制了语音服务：请用系统 Chrome/Safari 打开，不要用微信/QQ 内置浏览器',
+      'no-speech': '没听到声音，靠近麦克风再试一次',
+      'audio-capture': '找不到麦克风，请检查设备',
+      'network': '语音识别需要联网，当前网络异常'
+    };
+    toast(map[e.error] || ('语音识别失败：' + e.error));
+  };
   rec.onstart = () => toast('请开始说出日程…');
-  rec.start();
+  try { rec.start(); } catch (err) { toast('无法启动语音，请改用键盘听写'); }
 };
 $('#imageBtn').onclick = () => $('#imageFile').click();
 $('#imageFile').onchange = async e => {
