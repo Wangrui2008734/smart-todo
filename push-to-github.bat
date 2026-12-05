@@ -1,23 +1,20 @@
 @echo off
 chcp 65001 >nul
-title Smart Todo - Push to GitHub
+title Smart Todo - Push to GitHub (SSH 443)
 cd /d "%~dp0"
 
-set /p GHUSER=请输入你的 GitHub 用户名（例如 zhangsan）:
-if "%GHUSER%"=="" goto :end
+echo 使用 SSH 443 通道推送（本机 HTTPS 到 GitHub 被拦截时的备选）
+echo.
+
+git remote set-url origin ssh://git@ssh.github.com:443/Wangrui2008734/smart-todo.git
+set GIT_SSH_COMMAND=ssh -i .tunnel/gh_key -o StrictHostKeyChecking=no -o IdentitiesOnly=yes
+
+git add -A
+git -c user.name="Wangrui2008734" -c user.email="Wangrui2008734@users.noreply.github.com" commit -m "update" 2>nul
 
 echo.
-echo 将推送到：https://github.com/%GHUSER%/smart-todo.git
-echo 若该仓库还不存在，请先在 GitHub 网页 New repository 创建名为 smart-todo 的空仓库。
+echo ---- 开始推送 ----
+git push
 echo.
-pause
-
-git remote remove origin >nul 2>&1
-git remote add origin https://github.com/%GHUSER%/smart-todo.git
-git push -u origin main
-
-echo.
-echo 推送完成。下一步：打开 https://dashboard.render.com → New + → Blueprint → 选 smart-todo 仓库 → Apply
-pause
-
-:end
+echo 推送结束。若上方显示 Everything up-to-date 或 main -> main 即成功。
+pause >nul
