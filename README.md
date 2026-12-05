@@ -92,3 +92,16 @@ docker run -d -p 3000:3000 -v $(pwd)/data:/app/data --name smart-todo smart-todo
 - 密码使用 scrypt 加盐哈希，数据库中不存明文。
 - 登录接口暂无失败次数限制，公网长期开放建议加限流（Nginx `limit_req` 或应用层计数）。
 - 备份：定期复制 `data/db.json` 即可（含全部用户与任务）。
+
+## 六、单文件版（发给同学体验用）
+
+```bash
+node build-single.js
+```
+
+会把 `public/` 下的三个文件内联成一个 `dist/智能待办-单文件版.html`，双击即可在浏览器打开：
+
+- 无需 Node、无需联网，适合发到群里让同学改界面/试功能
+- 数据存在浏览器 localStorage（`smart-todo-single-v1`），换浏览器或清缓存会丢
+- 没有账号体系；多用户版仍需运行 `node server.js`
+- 改完 `public/` 里的文件后重新运行本命令即可刷新单文件版
