@@ -776,7 +776,6 @@ $('#searchBtn').onclick = () => { state.search = $('#search').value.trim(); rend
 
 /* 侧栏功能按钮 */
 $('#planBtn').onclick = () => toast('当前为标准版 · 数据存于你自己的服务器');
-$('#agentBtn').onclick = () => { openModal(null); toast('在「截止时间」里说人话即可，例如：下周三下午三点'); };
 $('#backupBtn').onclick = () => { downloadJSON(tasks, 'smart-todo-backup.json'); toast('已导出全部数据（含垃圾箱）'); };
 $('#restoreBtn').onclick = () => $('#restoreFile').click();
 $('#restoreFile').onchange = e => {
