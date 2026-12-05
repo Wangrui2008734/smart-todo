@@ -42,8 +42,8 @@ setInterval(() => { scheduleReminders(); }, 60000);
 
 // 注意：替换串里的 $$ 会被 String.replace 当作转义，必须用函数式替换
 const out = html
-  .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n' + css + '\n</style>')
-  .replace('<script src="app.js"></script>', () => '<script>\n' + head + localBoot + '\n</script>')
+  .replace(/<link rel="stylesheet" href="style.css[^"]*">/, () => '<style>\n' + css + '\n</style>')
+  .replace(/<script src="app\.js[^"]*"><\/script>/, () => '<script>\n' + head + localBoot + '\n</script>')
   .replace('<div class="auth" id="auth">', '<div class="auth" id="auth" style="display:none">');
 
 const dir = path.join(ROOT, 'dist');
