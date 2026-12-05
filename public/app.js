@@ -90,6 +90,17 @@ function extractFromText(text) {
 
 /* ================= 时间与重复 ================= */
 const PL = { high: '高', mid: '中', low: '低' };
+function reminderText(m) {
+  if (m === null || m === undefined || m === '') return '';
+  let n = Number(m);
+  if (n === 0) return '截止时';
+  const d = Math.floor(n / 1440), h = Math.floor((n % 1440) / 60), mi = n % 60;
+  const parts = [];
+  if (d) parts.push(d + ' 天');
+  if (h) parts.push(h + ' 小时');
+  if (mi) parts.push(mi + ' 分钟');
+  return '提前 ' + parts.join(' ');
+}
 function remindAt(t) { return (t.due && t.remindLead !== null && t.remindLead !== undefined && t.remindLead !== '') ? new Date(new Date(t.due).getTime() - Number(t.remindLead) * 60000) : null; }
 function relativeDue(text) {
   if (!text) return { label: '未设置时间', cls: '' };
@@ -390,7 +401,7 @@ function renderList(box) {
         <div class="meta">
           <span class="badge ${pc}">${PL[t.priority] || '中'}优先级</span>
           <span class="badge b-date ${due.cls}">${escapeHtml(due.label)}</span>
-          ${lead ? `<span class="badge b-remind">提醒 ${Number(t.remindLead) === 0 ? '截止时' : (Number(t.remindLead) >= 1440 ? '提前' + (t.remindLead / 1440) + '天' : (Number(t.remindLead) >= 60 ? '提前' + (t.remindLead / 60) + '小时' : '提前' + t.remindLead + '分钟'))}</span>` : ''}
+          ${lead ? `<span class="badge b-remind">${escapeHtml(reminderText(t.remindLead))}</span>` : ''}
           ${t.repeat !== 'none' ? `<span class="badge b-repeat">重复 · ${({ daily: '每天', weekly: '每周', monthly: '每月' }[t.repeat] || '')}</span>` : ''}
           ${t.source && t.source !== 'text' ? `<span class="badge b-src">${t.source === 'voice' ? '语音创建' : '图片创建'}</span>` : ''}
           ${(t.tags || []).map(x => `<span class="t-tag">#${escapeHtml(x)}</span>`).join('')}
@@ -583,7 +594,19 @@ function openModal(task) {
   $('#fDesc').value = task ? (task.desc || '') : '';
   $('#fTags').value = task ? (task.tags || []).join(', ') : '';
   $('#fDueText').value = ''; $('#fDuePicker').value = task && task.due ? task.due : '';
-  $('#fRemind').value = task && task.remindLead !== null && task.remindLead !== undefined ? String(task.remindLead) : '';
+  // 提醒：支持预设 + 自定义
+  const lead = task ? task.remindLead : null;
+  const known = ['0', '10', '60', '1440'];
+  const hasLead = lead !== null && lead !== undefined && lead !== '';
+  if (!hasLead) { $('#fRemind').value = ''; toggleRemindCustom(false); }
+  else if (known.includes(String(lead))) { $('#fRemind').value = String(lead); toggleRemindCustom(false); }
+  else {
+    $('#fRemind').value = 'custom'; toggleRemindCustom(true);
+    const n = Number(lead);
+    if (n % 1440 === 0) { $('#fRemindNum').value = n / 1440; $('#fRemindUnit').value = '1440'; }
+    else if (n % 60 === 0) { $('#fRemindNum').value = n / 60; $('#fRemindUnit').value = '60'; }
+    else { $('#fRemindNum').value = n; $('#fRemindUnit').value = '1'; }
+  }
   $('#fRepeat').value = task && task.repeat ? task.repeat : 'none';
   const p = task ? task.priority : 'mid'; $$('input[name=priority]').forEach(r => r.checked = r.value === p);
   syncPriority(); updatePreview();
@@ -591,6 +614,11 @@ function openModal(task) {
   setTimeout(() => $('#fTitle').focus(), 60);
 }
 function closeModal() { $('#overlay').classList.remove('show'); }
+function toggleRemindCustom(show) {
+  const box = $('#customRemind');
+  box.classList.toggle('show', !!show);
+  if (show && !$('#fRemindNum').value) $('#fRemindNum').value = 30;
+}
 function syncPriority() {
   $$('#segPriority label').forEach(l => {
     const r = l.querySelector('input');
@@ -656,6 +684,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal
 $$('input[name=priority]').forEach(r => r.onchange = syncPriority);
 $('#fDueText').addEventListener('input', updatePreview);
 $('#fDuePicker').addEventListener('change', () => { $('#fDueText').value = ''; $('#duePreview').className = 'preview'; });
+$('#fRemind').addEventListener('change', e => toggleRemindCustom(e.target.value === 'custom'));
 $('#tagSuggest').onclick = e => {
   if (e.target.tagName !== 'SPAN') return;
   const inp = $('#fTags'), cur = inp.value.split(/[,，]/).map(x => x.trim()).filter(Boolean), tag = e.target.textContent;
@@ -670,11 +699,24 @@ $('#saveBtn').onclick = () => {
   const old = tasks.find(x => x.id === editId);
   let due = $('#fDuePicker').value || null;
   if (txt) { const r = parseNaturalTime(txt, old ? old.due : null); if (!r) { toast('时间无法识别，请检查'); return; } due = fmtInput(r.date); }
+
+  // 提醒：numeric 或 自定义（数字 × 单位）
+  const rv = $('#fRemind').value;
+  let remindLead = null;
+  if (rv === 'custom') {
+    const n = Math.floor(Number($('#fRemindNum').value));
+    const unit = Number($('#fRemindUnit').value) || 1;
+    if (!n || n < 1) { toast('请填写自定义提醒时间（至少 1）'); $('#fRemindNum').focus(); return; }
+    remindLead = n * unit;
+  } else if (rv !== '') {
+    remindLead = Number(rv);
+  }
+
   const data = {
     title, desc: $('#fDesc').value.trim(), due,
     priority: ($('input[name=priority]:checked') || {}).value || 'mid',
     tags: $('#fTags').value.split(/[,，]/).map(x => x.trim()).filter(Boolean),
-    remindLead: $('#fRemind').value === '' ? null : Number($('#fRemind').value),
+    remindLead,
     repeat: $('#fRepeat').value || 'none'
   };
   if (old) Object.assign(old, data);
