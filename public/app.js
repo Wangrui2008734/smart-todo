@@ -776,9 +776,7 @@ $('#searchBtn').onclick = () => { state.search = $('#search').value.trim(); rend
 
 /* 侧栏功能按钮 */
 $('#planBtn').onclick = () => toast('当前为标准版 · 数据存于你自己的服务器');
-$('#tutBtn').onclick = () => toast('支持自然语言（明天18:00 / 下周一）、语音与图片导入、日历导出');
 $('#agentBtn').onclick = () => { openModal(null); toast('在「截止时间」里说人话即可，例如：下周三下午三点'); };
-$('#aiBtn').onclick = () => toast('AI 助手需接入模型 API，当前未启用');
 $('#backupBtn').onclick = () => { downloadJSON(tasks, 'smart-todo-backup.json'); toast('已导出全部数据（含垃圾箱）'); };
 $('#restoreBtn').onclick = () => $('#restoreFile').click();
 $('#restoreFile').onchange = e => {
