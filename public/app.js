@@ -33,7 +33,7 @@ function parseAmount(str) {
 function weekNum(c) { if (/^\d$/.test(c)) return +c === 7 ? 0 : +c; return { '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 0, '天': 0 }[c] ?? 1; }
 /* 周 / 星期 / 礼拜 解析：支持 下下周、下下下周一、上周五、本周日、周三、礼拜天 */
 function parseWeekExpr(text, now) {
-  const m = String(text || '').match(/(下{1,4}|上{1,4}|本|这)?\s*(?:周|星期|礼拜)\s*([一二两三四五六日天1-7])?/);
+  const m = String(text || '').match(/(下{1,10}|上{1,10}|本|这)?\s*(?:周|星期|礼拜)\s*([一二两三四五六日天1-7])?/);
   if (!m) return null;
   const prefix = m[1] || '', dayChar = m[2];
   if (!prefix && !dayChar) return null;   // 只有「周」字，可能是“周末/周报”，不当时间
@@ -109,7 +109,7 @@ const TIME_RES = [
   /\d{1,2}\s*[-/.]\s*\d{1,2}(?:\s*[T\s]\s*\d{1,2}\s*:?\s*\d{2})?/g,
   /(?:大后天|后天|明天|明晚|明早|今日|今天|今晚|今早|当日|当天)/g,
   // 「下下周 / 下下周六 / 上周五 / 本周日 / 周三 / 礼拜天」整体匹配（下可重复多次）
-  /(?:(?:下{1,4}|上{1,4}|本|这)\s*(?:周|星期|礼拜)(?:\s*[一二两三四五六日天1-7])?)|(?:(?:周|星期|礼拜)\s*[一二两三四五六日天1-7])/g,
+  /(?:(?:下{1,10}|上{1,10}|本|这)\s*(?:周|星期|礼拜)(?:\s*[一二两三四五六日天1-7])?)|(?:(?:周|星期|礼拜)\s*[一二两三四五六日天1-7])/g,
   /\d{1,2}\s*月\s*\d{1,2}\s*[日号]/g,
   /\d+\s*个?\s*(?:天|日|周|星期|月)\s*(?:后|以后|之后)/g,
   /(?:\d+(?:\.\d+)?|半)\s*个?\s*(?:小时|分钟)\s*(?:后|以后|之后)/g,
@@ -119,8 +119,20 @@ const TIME_RES = [
   /[一二两三四五六七八九十]+\s*[点時时](?:\s*\d{1,2}\s*分?|\s*半)?/g
 ];
 
+/* 语音识别常把「下下周三」念成「下，下周三」「下 下周三」，先合并再解析 */
+function normalizeSpokenText(s) {
+  let t = String(s || '');
+  for (let i = 0; i < 4; i++) {
+    t = t.replace(/(下)[\s，,、。·．；;]+(?=下|周|星期|礼拜)/g, '$1');
+    t = t.replace(/(下)[\s，,、。·．；;]+(?=下)/g, '$1');
+  }
+  t = t.replace(/(周|星期|礼拜)\s+(?=[一二两三四五六日天1-7])/g, '$1');
+  t = t.replace(/([下本这上])\s+(?=(?:周|星期|礼拜))/g, '$1');
+  return t;
+}
+
 function extractFromText(text) {
-  const raw = String(text || '');
+  const raw = normalizeSpokenText(text);
   // 1) 收集所有时间片段及其位置
   const hits = [];
   TIME_RES.forEach(re => {
@@ -149,7 +161,7 @@ function extractFromText(text) {
   title = title.replace(/^(?:的|在|于)\s*/, '').replace(/\s*(?:的|吧|呢|啊)$/, '').trim();
   if (!title) title = raw.trim();
   // 5) 统计「下」的个数，用于向用户解释「几个下 = 几周后」
-  const downMatch = timeText.match(/(下{1,6})\s*(?:周|星期|礼拜)/);
+  const downMatch = timeText.match(/(下{1,10})\s*(?:周|星期|礼拜)/);
   const weeksAhead = downMatch ? downMatch[1].length : 0;
   return { title, timeText, weeksAhead, parsed: timeText ? parseNaturalTime(timeText, null) : null };
 }
