@@ -36,6 +36,13 @@ document.querySelector('#renameBtn').onclick = document.querySelector('#pwdBtn')
 document.querySelector('#logoutBtn').onclick = () => toast('单文件版无需登录，数据存在本浏览器');
 document.querySelector('#adminBtn').onclick = () => toast('单文件版没有管理员功能');
 document.querySelector('#acctSave').onclick = () => toast('单文件版不支持账号修改');
+  // 单人离线版：隐藏账号卡，改成 App 口吻
+  const acct = document.querySelector('.acct'); if (acct) acct.style.display = 'none';
+  const bver = document.querySelector('.bver'); if (bver) bver.textContent = '本地离线版 · 数据存本机';
+  document.title = '智能待办';
+  const bk = document.querySelector('#backupBtn'); if (bk) bk.textContent = '导出备份文件';
+  const rs = document.querySelector('#restoreBtn'); if (rs) rs.textContent = '导入备份文件';
+  const subtitle = document.querySelector('.brand-sub'); if (subtitle) subtitle.textContent = '离线 · 无需登录';
 boot();
 setInterval(() => { scheduleReminders(); }, 60000);
 `;
