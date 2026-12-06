@@ -105,3 +105,22 @@ node build-single.js
 - 数据存在浏览器 localStorage（`smart-todo-single-v1`），换浏览器或清缓存会丢
 - 没有账号体系；多用户版仍需运行 `node server.js`
 - 改完 `public/` 里的文件后重新运行本命令即可刷新单文件版
+
+
+## 七、Python 后端（课程报告对应实现）
+
+只用标准库，接口与 Node 版完全一致，前端无需改动：
+
+```bash
+cd python
+python server.py          # 默认 8000 端口，可用 PORT 环境变量覆盖
+```
+
+| 文件 | 作用 |
+| --- | --- |
+| `python/server.py` | HTTP 服务：静态文件、注册登录会话、任务读写、原子写盘、每日备份 |
+| `python/timeparse.py` | 自然语言时间解析（「几个下就是几周后」） |
+| `python/make_report.py` | 周报统计，输出 Markdown |
+| `python/test_timeparse.py` | 单元测试 14 条，`python -m unittest -v test_timeparse` |
+
+与 Node 版共用同一个 `data/db.json`，可以随时切换后端。
