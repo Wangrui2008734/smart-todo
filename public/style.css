@@ -416,3 +416,5 @@ select.sel:focus{border-color:rgba(124,92,255,.5)}
   .stat-top{flex-direction:column;align-items:flex-start}
   .stat-nums{grid-template-columns:repeat(2,minmax(80px,1fr))}
 }
+
+.rail-hint{font-size:11px;line-height:1.5;color:#7c7c96;padding:0 3px 2px;letter-spacing:.2px}

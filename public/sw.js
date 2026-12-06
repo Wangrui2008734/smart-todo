@@ -4,7 +4,7 @@
  *  - 页面导航：先网络，失败回退到缓存的 index.html（离线也能打开）
  *  - 静态资源：缓存优先，后台更新
  */
-const VERSION = 'st-v1-20261206';
+const VERSION = 'st-v2-20261206c';
 const CORE = [
   './',
   'index.html',
@@ -64,4 +64,13 @@ self.addEventListener('fetch', (e) => {
       }).catch(() => caches.match('index.html'));
     })
   );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if ('focus' in c) return c.focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow('./');
+  })());
 });

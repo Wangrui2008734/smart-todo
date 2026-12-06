@@ -201,30 +201,54 @@ function nextDue(due, repeat) {
 /* ================= 日历 ICS 导出 ================= */
 const icsTs = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00Z';
 const icsEsc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-function buildICS(list) {
+const ICS_FREQ = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY' };
+
+// 生成日历文件：一个事件挂两个闹钟（提前 N 分钟 + 截止时刻），交给系统日历负责提醒
+function buildICS(list, calName) {
   const stamp = icsTs(new Date());
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SmartTodo//zh-CN', 'CALSCALE:GREGORIAN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SmartTodo//zh-CN',
+    'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  if (calName) lines.push('X-WR-CALNAME:' + icsEsc(calName));
   list.forEach(t => {
     if (!t.due) return;
     const start = new Date(t.due), end = new Date(start.getTime() + 30 * 60000);
-    lines.push('BEGIN:VEVENT', 'UID:' + t.id + '@smart-todo', 'DTSTAMP:' + stamp, 'DTSTART:' + icsTs(start), 'DTEND:' + icsTs(end), 'SUMMARY:' + icsEsc(t.title));
-    if (t.desc) lines.push('DESCRIPTION:' + icsEsc(t.desc));
-    if (t.repeat && t.repeat !== 'none') lines.push('RRULE:FREQ:' + ({ daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY' }[t.repeat]));
     const lead = (t.remindLead !== null && t.remindLead !== undefined) ? Number(t.remindLead) : 10;
-    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + lead + 'M', 'DESCRIPTION:' + icsEsc('日程提醒：' + t.title), 'END:VALARM', 'END:VEVENT');
+    lines.push('BEGIN:VEVENT',
+      'UID:' + t.id + '@smart-todo',
+      'DTSTAMP:' + stamp,
+      'DTSTART:' + icsTs(start),
+      'DTEND:' + icsTs(end),
+      'SUMMARY:' + icsEsc(t.title),
+      'STATUS:CONFIRMED',
+      'TRANSP:OPAQUE');
+    if (t.desc) lines.push('DESCRIPTION:' + icsEsc(t.desc));
+    if (t.tags && t.tags.length) lines.push('CATEGORIES:' + t.tags.map(icsEsc).join(','));
+    if (t.priority === 'high') lines.push('PRIORITY:1');
+    if (t.repeat && t.repeat !== 'none') lines.push('RRULE:FREQ=' + ICS_FREQ[t.repeat] + ';INTERVAL=1');
+    if (lead > 0) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + lead + 'M',
+        'DESCRIPTION:' + icsEsc('还有 ' + lead + ' 分钟：' + t.title), 'END:VALARM');
+    }
+    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M',
+      'DESCRIPTION:' + icsEsc('日程提醒：' + t.title), 'END:VALARM');
+    lines.push('END:VEVENT');
   });
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
+}
+// 下载后给出导入指引：各平台入口不同，用户最容易卡在这一步
+function icsGuideTip() {
+  toast('已下载 .ics：iPhone 用「文件」打开→添加到日历；安卓用日历 App 打开；电脑双击导入');
 }
 function downloadICS(list, name) {
   const valid = list.filter(t => t.due);
   if (!valid.length) { toast('所选日程都没有截止时间，无法加入日历'); return; }
   const safe = String(name).replace(/[\\/:*?"<>|]/g, '_');
-  const blob = new Blob([buildICS(valid)], { type: 'text/calendar;charset=utf-8' });
+  const blob = new Blob([buildICS(valid, name)], { type: 'text/calendar;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safe + '.ics';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('日历文件已生成，可在手机上导入系统日历');
+  icsGuideTip();
 }
 function downloadJSON(data, name) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -235,6 +259,14 @@ function downloadJSON(data, name) {
 
 /* ================= 登录态 / API ================= */
 let me = null, tasks = [], fired = {}, timers = [];
+const FIRED_KEY = 'smart-todo-fired';
+const ASKED_KEY = 'smart-todo-asked-perm';
+try {
+  const saved = JSON.parse(localStorage.getItem(FIRED_KEY) || '{}');
+  const cut = Date.now() - 7 * 86400000;
+  Object.keys(saved).forEach(k => { if (saved[k] > cut) fired[k] = saved[k]; });
+} catch (e) {}
+function saveFired() { try { localStorage.setItem(FIRED_KEY, JSON.stringify(fired)); } catch (e) {} }
 
 async function api(url, opts = {}) {
   const res = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opts });
@@ -268,8 +300,28 @@ function updatePermBtn() {
   const ok = 'Notification' in window && Notification.permission === 'granted';
   $('#permBtn').textContent = ok ? '提醒已开启' : '开启浏览器提醒';
 }
+async function notifyUser(title, body) {
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg && reg.showNotification) {
+      reg.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', lang: 'zh-CN', tag: title + body });
+      return;
+    }
+  } catch (e) {}
+  try { new Notification(title, { body, icon: 'icon-192.png' }); }
+  catch (e) { toast(title + '　' + body); }
+}
+
 function scheduleReminders() {
   timers.forEach(clearTimeout); timers = [];
+  // 权限请求时机：等用户真的创建了带时间的日程再问，通过率最高
+  if ('Notification' in window && Notification.permission === 'default' && !localStorage.getItem(ASKED_KEY)) {
+    const upcoming = tasks.some(t => !t.completed && !t.deleted && remindAt(t) && remindAt(t).getTime() > Date.now());
+    if (upcoming) {
+      localStorage.setItem(ASKED_KEY, '1');
+      Notification.requestPermission().then(() => { updatePermBtn(); scheduleReminders(); });
+    }
+  }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   tasks.forEach(t => {
     if (t.completed || t.deleted) return;
@@ -277,12 +329,32 @@ function scheduleReminders() {
     const key = t.id + '|' + t.due, ms = ra.getTime() - Date.now();
     if (fired[key] || ms <= 0 || ms > 2147483647) return;
     timers.push(setTimeout(() => {
-      try { new Notification('⏰ 日程提醒：' + t.title, { body: '截止：' + fmt(new Date(t.due)) + '　优先级：' + (PL[t.priority] || '中') }); }
-      catch (e) { toast('⏰ ' + t.title); }
-      fired[key] = Date.now(); render();
+      notifyUser('⏰ 日程提醒：' + t.title, '截止：' + fmt(new Date(t.due)) + '　优先级：' + (PL[t.priority] || '中'));
+      fired[key] = Date.now(); saveFired(); render();
     }, ms));
   });
 }
+
+// 错过补偿：页面关着时到点的提醒，打开后 24 小时内补报一次
+function compensateMissed() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = Date.now(), day = 86400000;
+  const missed = tasks.filter(t => {
+    if (t.completed || t.deleted) return false;
+    const ra = remindAt(t); if (!ra) return false;
+    const key = t.id + '|' + t.due;
+    return ra.getTime() <= now && now - ra.getTime() < day && !fired[key];
+  });
+  if (!missed.length) return;
+  missed.forEach(t => { fired[t.id + '|' + t.due] = now; });
+  saveFired();
+  const names = missed.slice(0, 3).map(t => t.title).join('、') + (missed.length > 3 ? ' 等' : '');
+  notifyUser('⏰ 有 ' + missed.length + ' 条提醒已错过', names + '（截止时间已过）');
+  toast('有 ' + missed.length + ' 条提醒已错过，可在列表按「已逾期」查看');
+}
+
+setTimeout(() => { if (me) compensateMissed(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) compensateMissed(); });
 $('#permBtn').onclick = async () => {
   if (!('Notification' in window)) { toast('当前浏览器不支持通知（iOS 请先“添加到主屏幕”）'); return; }
   const p = await Notification.requestPermission();
