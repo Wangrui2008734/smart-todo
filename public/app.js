@@ -220,16 +220,25 @@ function buildICS(list, calName) {
       'DTEND:' + icsTs(end),
       'SUMMARY:' + icsEsc(t.title),
       'STATUS:CONFIRMED',
+      'SEQUENCE:0',
       'TRANSP:OPAQUE');
     if (t.desc) lines.push('DESCRIPTION:' + icsEsc(t.desc));
     if (t.tags && t.tags.length) lines.push('CATEGORIES:' + t.tags.map(icsEsc).join(','));
     if (t.priority === 'high') lines.push('PRIORITY:1');
     if (t.repeat && t.repeat !== 'none') lines.push('RRULE:FREQ=' + ICS_FREQ[t.repeat] + ';INTERVAL=1');
+    // 预提醒：一次性任务用「绝对时刻」，避免部分日历把 -PT30M 显示成「30 分钟后」
     if (lead > 0) {
-      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + lead + 'M',
-        'DESCRIPTION:' + icsEsc('还有 ' + lead + ' 分钟：' + t.title), 'END:VALARM');
+      if (t.repeat && t.repeat !== 'none') {
+        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER;RELATED=START:-PT' + lead + 'M',
+          'DESCRIPTION:' + icsEsc('还有 ' + lead + ' 分钟：' + t.title), 'END:VALARM');
+      } else {
+        const alarmAt = new Date(start.getTime() - lead * 60000);
+        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER;VALUE=DATE-TIME:' + icsTs(alarmAt),
+          'DESCRIPTION:' + icsEsc('还有 ' + lead + ' 分钟：' + t.title), 'END:VALARM');
+      }
     }
-    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M',
+    // 截止时刻：显式声明相对开始时间，避免被当成「相对结束时间」
+    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER;RELATED=START:PT0M',
       'DESCRIPTION:' + icsEsc('日程提醒：' + t.title), 'END:VALARM');
     lines.push('END:VEVENT');
   });
