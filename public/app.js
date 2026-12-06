@@ -148,7 +148,10 @@ function extractFromText(text) {
   let title = rest.replace(/[，,。！!？?、；;：:\s　]+/g, ' ').trim();
   title = title.replace(/^(?:的|在|于)\s*/, '').replace(/\s*(?:的|吧|呢|啊)$/, '').trim();
   if (!title) title = raw.trim();
-  return { title, timeText, parsed: timeText ? parseNaturalTime(timeText, null) : null };
+  // 5) 统计「下」的个数，用于向用户解释「几个下 = 几周后」
+  const downMatch = timeText.match(/(下{1,6})\s*(?:周|星期|礼拜)/);
+  const weeksAhead = downMatch ? downMatch[1].length : 0;
+  return { title, timeText, weeksAhead, parsed: timeText ? parseNaturalTime(timeText, null) : null };
 }
 
 /* ================= 时间与重复 ================= */
@@ -708,7 +711,11 @@ function showRecognition(text, source, loading) {
   const ex = extractFromText(text);
   $('#recogTask').value = ex.title; $('#recogTime').value = ex.timeText;
   const pv = $('#recogPreview');
-  if (ex.parsed) { pv.className = 'preview ok'; pv.textContent = '✓ 时间解析：' + fmt(ex.parsed.date); }
+  if (ex.parsed) {
+    pv.className = 'preview ok';
+    const extra = ex.weeksAhead ? '（' + ex.weeksAhead + ' 个「下」→ ' + ex.weeksAhead + ' 周后）' : '';
+    pv.textContent = '✓ 时间解析：' + fmt(ex.parsed.date) + ' ' + WD[ex.parsed.date.getDay()] + extra;
+  }
   else { pv.className = 'preview err'; pv.textContent = '⚠ 未识别到时间，可手动填写'; }
 }
 $('#voiceBtn').onclick = () => {
