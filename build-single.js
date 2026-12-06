@@ -44,6 +44,7 @@ setInterval(() => { scheduleReminders(); }, 60000);
 const out = html
   .replace(/<link rel="stylesheet" href="style.css[^"]*">/, () => '<style>\n' + css + '\n</style>')
   .replace(/<script src="app\.js[^"]*"><\/script>/, () => '<script>\n' + head + localBoot + '\n</script>')
+  .replace(/<link rel="manifest"[^>]*>s*/, '')
   .replace('<div class="auth" id="auth">', '<div class="auth" id="auth" style="display:none">');
 
 const dir = path.join(ROOT, 'dist');

@@ -940,3 +940,28 @@ async function boot() {
 }
 boot();
 setInterval(() => { if (me) scheduleReminders(); }, 60000);
+
+/* ================= PWA：离线缓存与「安装到主屏」 ================= */
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); installPrompt = e;
+  const b = document.querySelector('#installBtn'); if (b) b.style.display = '';
+});
+document.addEventListener('click', (e) => {
+  if (!e.target || e.target.id !== 'installBtn') return;
+  if (installPrompt) {
+    installPrompt.prompt(); installPrompt = null;
+    const b = document.querySelector('#installBtn'); if (b) b.style.display = 'none';
+  } else {
+    toast('安卓 Chrome：右上菜单 → 添加到主屏幕；iPhone Safari：分享 → 添加到主屏幕');
+  }
+});
+if (new URLSearchParams(location.search).get('action') === 'new') {
+  setTimeout(() => {
+    const app = document.querySelector('#app');
+    if (app && app.style.display !== 'none') { try { openModal(null); } catch (err) {} }
+  }, 700);
+}
